@@ -57,7 +57,8 @@ export type BillCommentRecord = {
 
 export interface Bill {
 	id: string;
-	plainSummary?: string | null;
+	/** AI summary built from the bill text; null until generated (or no text). */
+	aiSummary?: AiSummary | null;
 	commentCount?: number;
 	/** Derived legislative stage (Introduced / In Committee / Passed House|Senate|Both Chambers / To President / Became Law / Vetoed / Failed). */
 	stage?: string | null;
@@ -213,6 +214,18 @@ export type DistrictHistory = {
 	seats: { house: { state: string; district: number } | null; senate: { state: string } | null };
 	coverageFromYear: number;
 	terms: SeatTerm[];
+};
+
+// Structured AI summary of a bill's text (backend: bill.aiSummary and /translate).
+export type AiSummary = {
+	headline: string;
+	whatItDoes: string;
+	whoItAffects: string[];
+	keyChanges: string[];
+	model: string;
+	generatedAt: string;
+	/** govinfo version code the summary was built from ("ih", "rh", "enr"…). */
+	textVersion: string;
 };
 
 export type Representative5Calls = {

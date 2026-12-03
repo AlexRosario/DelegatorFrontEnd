@@ -11,6 +11,15 @@ import { useOnScreen } from '../../hooks/useOnScreen';
 import { BillChat } from './BillChat';
 import { ConstituentVotes } from './ConstituentVotes';
 import { chamberPassage, PASSAGE_LABEL } from '../../utils/passage-utils';
+import { AiSummaryView } from './AiSummaryView';
+import type { AiSummary } from '../../types';
+
+const TRANSLATE_ERRORS: Record<string, string> = {
+	login_required: 'Sign in to generate a plain-English summary.',
+	quota_exceeded: "You've reached today's limit for new summaries. Try again tomorrow.",
+	too_long: 'This bill is too long to summarize automatically yet.',
+	no_text: 'No bill text available to summarize yet.',
+};
 export const BillCard = ({
 	bill,
 	className,
@@ -25,10 +34,11 @@ export const BillCard = ({
 	const [searchedForLink, setSearchedForLink] = useState<boolean>(false);
 	const userString = localStorage.getItem('user');
 	const user = userString ? JSON.parse(userString) : null;
-	// Show the cached translation immediately if this bill already has one.
-	const [translatedText, setTranslatedText] = useState<string | null>(bill.plainSummary ?? null);
-	// Flip state: cards open on the original summary; the "Plain English" button
-	// flips to the translation (and a fresh translation auto-flips when it lands).
+	// The AI summary usually rides in the payload (backfill); otherwise the
+	// button below generates it on demand.
+	const [aiSummary, setAiSummary] = useState<AiSummary | null>(bill.aiSummary ?? null);
+	// Flip state: cards open on the CRS summary; the "Plain English" button flips
+	// to the AI summary. Bills with no CRS summary show the AI summary up front.
 	const [showTranslation, setShowTranslation] = useState(false);
 	const [isTranslating, setIsTranslating] = useState(false);
 	const [translateError, setTranslateError] = useState<string | null>(null);
@@ -59,7 +69,7 @@ export const BillCard = ({
 
 	// Slide paging: arrows scroll whichever face is currently showing.
 	const backSlidesRef = useRef<HTMLDivElement | null>(null);
-	const activeSlides = () => (showTranslation && translatedText ? backSlidesRef.current : slidesRef.current);
+	const activeSlides = () => (showTranslation && aiSummary ? backSlidesRef.current : slidesRef.current);
 
 	// Start every card on its FIRST slide — the summary renders in lazily, and
 	// without this the browser's scroll anchoring can leave the strip scrolled.
@@ -92,7 +102,7 @@ export const BillCard = ({
 			el.removeEventListener('scroll', measure);
 		};
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [isVisible, slideWidth, showTranslation, translatedText]);
+	}, [isVisible, slideWidth, showTranslation, aiSummary]);
 
 	const scrollSlides = (direction: 1 | -1) => {
 		const el = activeSlides();
@@ -100,7 +110,9 @@ export const BillCard = ({
 		const gap = parseFloat(getComputedStyle(el).columnGap || '0') || 0;
 		el.scrollBy({ left: direction * (el.clientWidth + gap), behavior: 'smooth' });
 	};
-	const hasSummary = bill.summary !== 'No Summary Available';
+	// The backend serializes a missing CRS summary as this string (or null).
+	const hasSummary = Boolean(bill.summary) && bill.summary !== 'No Summary Available';
+	const aiOnFront = !hasSummary && aiSummary !== null;
 	// Single sanitization choke point for the summary HTML injected below.
 	const safeSummaryHtml = useMemo(() => DOMPurify.sanitize(bill.summary), [bill.summary]);
 
@@ -121,26 +133,19 @@ export const BillCard = ({
 	};
 
 	const handleTranslate = async () => {
-		// The backend translates the bill by id (computes once, caches, serves free
-		// after). When it lands, flip the card to the plain-English face.
+		// On-demand fallback for bills the backfill hasn't reached. When it lands,
+		// it shows on the front (no CRS summary) or flips the card (CRS summary).
 		if (isTranslating) return;
 		setIsTranslating(true);
 		setTranslateError(null);
 		try {
-			const translation = await Requests.translateLegalBill(bill.id);
-			if (translation) {
-				setTranslatedText(translation);
-				setShowTranslation(true);
-			} else {
-				setTranslateError('Translation unavailable right now — please try again later.');
-			}
+			const summary = await Requests.translateLegalBill(bill.id);
+			setAiSummary(summary);
+			if (hasSummary) setShowTranslation(true);
 		} catch (err) {
-			console.error('Translation failed:', err);
-			setTranslateError(
-				err instanceof Error && err.message === 'payment_required'
-					? 'Payment is required to generate this translation.'
-					: 'Translation unavailable right now — please try again later.',
-			);
+			console.error('Summary generation failed:', err);
+			const code = err instanceof Error ? err.message : '';
+			setTranslateError(TRANSLATE_ERRORS[code] ?? 'Summary unavailable right now — please try again later.');
 		} finally {
 			setIsTranslating(false);
 		}
@@ -214,17 +219,22 @@ export const BillCard = ({
 			</div>
 			{/* Content flips between the original text (front) and the AI plain-English
 			    translation (back); the chat panel overlays whichever face is showing. */}
-			<div className={`bill-content-flip ${showTranslation && translatedText ? 'flipped' : ''}`}>
+			<div className={`bill-content-flip ${showTranslation && hasSummary && aiSummary ? 'flipped' : ''}`}>
 				<div className='bill-content-flip-inner'>
 					<div className='bill-flip-face'>
 						{/* Overflowing content auto-flows into horizontal, scrollable slides.
 						    Columns ONLY on the slides class — .bill-no-summary has no
 						    horizontal-scroll containment, so columns there spill past the card. */}
 						<div
-							className={`${!hasSummary ? 'bill-no-summary' : 'bill-slides'}`}
+							className={`${hasSummary || aiOnFront ? 'bill-slides' : 'bill-no-summary'}`}
 							ref={slidesRef}
-							style={hasSummary && slideWidth ? { columnWidth: `${slideWidth}px` } : undefined}>
-							{isVisible && <div dangerouslySetInnerHTML={{ __html: safeSummaryHtml }} />}
+							style={(hasSummary || aiOnFront) && slideWidth ? { columnWidth: `${slideWidth}px` } : undefined}>
+							{isVisible &&
+								(aiOnFront && aiSummary ? (
+									<AiSummaryView summary={aiSummary} />
+								) : (
+									<div dangerouslySetInnerHTML={{ __html: safeSummaryHtml }} />
+								))}
 							{translateError && <div className='translate-error'>{translateError}</div>}
 							{/* How this member's constituents (app users) voted — flows into the slides. */}
 							<ConstituentVotes
@@ -242,12 +252,7 @@ export const BillCard = ({
 							className='bill-slides'
 							ref={backSlidesRef}
 							style={slideWidth ? { columnWidth: `${slideWidth}px` } : undefined}>
-							{isVisible && translatedText && (
-								<div className='translated-text'>
-									<h4>Plain English Summary</h4>
-									<p>{translatedText}</p>
-								</div>
-							)}
+							{isVisible && hasSummary && aiSummary && <AiSummaryView summary={aiSummary} />}
 						</div>
 					</div>
 				</div>
@@ -291,18 +296,21 @@ export const BillCard = ({
 				{/* The bottom bar: translation, discussion, contact (while the bill is
 				    still in Congress — ComButton gates itself), and the full-text link. */}
 				<div className='bill-footer-actions'>
-					{translatedText ? (
-						<button
-							className='bill-flip-toggle'
-							onClick={() => setShowTranslation((showing) => !showing)}>
-							{showTranslation ? 'Show Original' : 'Plain English'}
-						</button>
+					{/* No button when the AI summary is already the front face. */}
+					{aiSummary ? (
+						hasSummary && (
+							<button
+								className='bill-flip-toggle'
+								onClick={() => setShowTranslation((showing) => !showing)}>
+								{showTranslation ? 'Show Original' : 'Plain English'}
+							</button>
+						)
 					) : (
 						<button
 							className='bill-flip-toggle'
 							onClick={handleTranslate}
 							disabled={isTranslating}>
-							{isTranslating ? 'Translating…' : 'Translate'}
+							{isTranslating ? 'Summarizing…' : 'Plain English'}
 						</button>
 					)}
 					<b

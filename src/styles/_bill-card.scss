@@ -467,3 +467,24 @@
 		}
 	}
 }
+
+/* Structured AI summary (card face or Plain English back face). */
+.ai-summary {
+	h4,
+	h5 {
+		margin: 6px 0 4px;
+	}
+	ul {
+		margin: 0 0 6px;
+		padding-left: 18px;
+	}
+	p {
+		margin: 0 0 6px;
+	}
+}
+.ai-summary-label {
+	font-size: 0.65rem;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	opacity: 0.7;
+}

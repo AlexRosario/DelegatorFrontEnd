@@ -1,4 +1,4 @@
-import type { BillCommentRecord, DistrictHistory, DonorSummary, PastRep } from './types';
+import type { AiSummary, BillCommentRecord, DistrictHistory, DonorSummary, PastRep } from './types';
 import type { BillQuery, BillFacetCounts } from './constants/billFacets';
 import { API_BASE_URL } from './config';
 import type { WireKind, WirePage, WirePlatform } from './components/FeedComponents/feedPosts';
@@ -206,16 +206,37 @@ export const Requests = {
 			return { valid: false };
 		}
 	},
-	// Generate (or fetch the cached) plain-English translation for a bill. The
-	// backend computes it once, stores it on the bill, and serves it free after.
-	translateLegalBill: async (billId: string) => {
+	// Generate (or fetch the cached) AI summary for a bill. Login-gated and
+	// rate-limited server-side; most bills already carry bill.aiSummary from the
+	// backfill, so this is only the on-demand fallback. Throws a code per failure.
+	translateLegalBill: async (billId: string): Promise<AiSummary> => {
 		const res = await fetch(`${API_BASE_URL}/translate/${billId}`, {
 			method: 'POST',
+			credentials: 'include', // POST requires the session cookie
 			headers: { 'Content-Type': 'application/json' },
 		});
-		if (res.status === 402) throw new Error('payment_required');
+		const codes: Record<number, string> = {
+			401: 'login_required',
+			413: 'too_long',
+			422: 'no_text',
+			429: 'quota_exceeded',
+		};
+		if (!res.ok) throw new Error(codes[res.status] ?? `translate_failed_${res.status}`);
 		const data = await res.json();
-		return data.translation;
+		if (data.aiSummary) return data.aiSummary as AiSummary;
+		// Temporary: the backend still returns free text until it switches to aiSummary.
+		if (typeof data.translation === 'string') {
+			return {
+				headline: '',
+				whatItDoes: data.translation,
+				whoItAffects: [],
+				keyChanges: [],
+				model: data.model ?? '',
+				generatedAt: data.generatedAt ?? '',
+				textVersion: '',
+			};
+		}
+		throw new Error('translate_failed_empty');
 	},
 	// The signed-in user's 5Calls enrichment — the server locates them from the
 	// zipcode on their account, so the client never holds location PII.
