@@ -9,6 +9,14 @@ import { useNavigate } from 'react-router-dom';
 import * as _ from 'lodash-es';
 import { faker } from '@faker-js/faker';
 import type { FrontEndRegistrant } from '../types';
+import { TurnstileWidget } from './TurnstileWidget';
+
+// Backend error codes from POST /auth/register, in plain words.
+const REGISTER_ERRORS: Record<string, string> = {
+	captcha_failed: 'The security check failed. Please try it again.',
+	too_many_signups: 'Too many sign-ups from your network. Please try again in an hour.',
+	age_required: 'You must be 13 or older to create an account.',
+};
 
 export function RegisterInput({ labelText, inputProps }: { labelText: string; inputProps: ComponentProps<'input'> }) {
 	return (
@@ -40,6 +48,11 @@ export const Register = () => {
 	const [errorMessage, setErrorMessage] = useState<string>('');
 	const [isAddressValid, setIsAddressValid] = useState<boolean>(true);
 	const [attested, setAttested] = useState<boolean>(false);
+	const [ageConfirmed, setAgeConfirmed] = useState<boolean>(false);
+	const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+	// Turnstile tokens are single-use: bump this after a failed submit for a fresh one.
+	const [turnstileReset, setTurnstileReset] = useState(0);
+	const needsTurnstile = Boolean(import.meta.env.VITE_TURNSTILE_SITE_KEY);
 	const addressErrorMessage = 'We could not verify this address.';
 	const navigate = useNavigate();
 
@@ -49,6 +62,14 @@ export const Register = () => {
 		e.preventDefault();
 		if (!attested) {
 			toast.error('Please confirm that you live at this address.');
+			return;
+		}
+		if (!ageConfirmed) {
+			toast.error('Please confirm that you are 13 or older.');
+			return;
+		}
+		if (needsTurnstile && !turnstileToken) {
+			toast.error('Please complete the security check.');
 			return;
 		}
 		if (password !== confirm) {
@@ -73,9 +94,18 @@ export const Register = () => {
 				: 'Address verified'
 		);
 		try {
-			const message = await Requests.register(username, email, password, address, attested);
+			const message = await Requests.register(username, email, password, address, attested, {
+				ageConfirmed,
+				turnstileToken,
+			});
 
 			if (typeof message === 'string') {
+				setTurnstileReset((n) => n + 1);
+				if (REGISTER_ERRORS[message]) {
+					toast.error(REGISTER_ERRORS[message]);
+					setIsFormSubmitted(false);
+					return;
+				}
 				setErrorMessage(message);
 				if (!message.includes('400')) {
 					toast.error(message);
@@ -98,6 +128,7 @@ export const Register = () => {
 			navigate('/bills', { state: address });
 		} catch (error) {
 			console.error('Fetch error:', error);
+			setTurnstileReset((n) => n + 1);
 			setIsFormSubmitted(false);
 		}
 	};
@@ -318,10 +349,30 @@ export const Register = () => {
 						</span>
 					</label>
 
+					<label className='attest-checkbox'>
+						<input
+							type='checkbox'
+							checked={ageConfirmed}
+							onChange={(e) => setAgeConfirmed(e.target.checked)}
+						/>
+						<span>I am 13 years of age or older.</span>
+					</label>
+
+					<TurnstileWidget
+						onToken={setTurnstileToken}
+						resetKey={turnstileReset}
+					/>
+
 					<button
 						type='submit'
 						className='register-submit'
-						disabled={isFormSubmitted || passwordsMismatch || !attested}>
+						disabled={
+							isFormSubmitted ||
+							passwordsMismatch ||
+							!attested ||
+							!ageConfirmed ||
+							(needsTurnstile && !turnstileToken)
+						}>
 						{isFormSubmitted ? 'Verifying…' : 'Create account'}
 					</button>
 				</form>

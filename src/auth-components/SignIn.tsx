@@ -37,7 +37,11 @@ export const SignIn = () => {
         });
       })
       .catch((err) => {
-        toast.error('No matching credentials found');
+        toast.error(
+          err.message === 'too_many_logins'
+            ? 'Too many failed sign-in attempts. Please wait 15 minutes and try again.'
+            : 'No matching credentials found'
+        );
         console.error('Fetch error:', err.message);
       });
   };

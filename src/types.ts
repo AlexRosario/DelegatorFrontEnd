@@ -287,6 +287,19 @@ export type RollCall = {
 	status: string;
 };
 
+// GET /bills/:id/constituent-votes/mine: how app users in the caller's state
+// and House district voted. Groups below minGroupSize come back suppressed so
+// no one's vote is exposed. district is null for at-large states.
+export type VoteGroup =
+	| { label: string; suppressed?: false; yes: number; no: number; total: number }
+	| { label: string; suppressed: true };
+export type LocalVotes = {
+	billId: string;
+	minGroupSize: number;
+	state: VoteGroup | null;
+	district: VoteGroup | null;
+};
+
 // Campaign-finance summary served by /members/:bioguideId/donors (FEC data).
 export type DonorEntry = { name: string; total: number };
 export type DonorSummary = {

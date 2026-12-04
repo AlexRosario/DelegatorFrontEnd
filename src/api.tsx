@@ -1,4 +1,4 @@
-import type { AiSummary, BillCommentRecord, DistrictHistory, DonorSummary, PastRep } from './types';
+import type { AiSummary, BillCommentRecord, DistrictHistory, LocalVotes, DonorSummary, PastRep } from './types';
 import type { BillQuery, BillFacetCounts } from './constants/billFacets';
 import { API_BASE_URL } from './config';
 import type { WireKind, WirePage, WirePlatform } from './components/FeedComponents/feedPosts';
@@ -15,7 +15,8 @@ export const Requests = {
 			state: string;
 			zipcode: string;
 		},
-		attest: boolean
+		attest: boolean,
+		checks: { ageConfirmed: boolean; turnstileToken?: string | null }
 	) => {
 		const url = `${API_BASE_URL}/auth/register`;
 
@@ -35,6 +36,8 @@ export const Requests = {
 					zipcode: address.zipcode,
 				},
 				attest: attest,
+				ageConfirmed: checks.ageConfirmed,
+				...(checks.turnstileToken ? { turnstileToken: checks.turnstileToken } : {}),
 			}),
 		})
 			.then(async (response) => {
@@ -69,7 +72,8 @@ export const Requests = {
 			const data = await response.json();
 			return data;
 		} catch (error) {
-			throw new Error('dang');
+			// Keep the server's message (e.g. 'too_many_logins') so the form can explain it.
+			throw error instanceof Error ? error : new Error('Login failed');
 		}
 	},
 	// The session cookie is httpOnly — only the server can clear it.
@@ -327,15 +331,16 @@ export const Requests = {
 		if (!res.ok) throw new Error(`Comment failed with status ${res.status}`);
 		return res.json() as Promise<BillCommentRecord>;
 	},
-	// Aggregate Yes/No counts among each member's constituents (app users who
-	// have that member in their delegation) for one bill.
-	getConstituentVotes: async (billId: string, memberIds: string[]) => {
-		const res = await fetch(`${API_BASE_URL}/bills/${billId}/constituent-votes?members=${memberIds.join(',')}`);
+	// How app users in the caller's own state and House district voted on one
+	// bill. The server uses the caller's stored location, so the frontend never
+	// handles the user's district. Small groups come back suppressed.
+	getLocalVotes: async (billId: string, signal?: AbortSignal) => {
+		const res = await fetch(`${API_BASE_URL}/bills/${billId}/constituent-votes/mine`, {
+			credentials: 'include',
+			signal,
+		});
 		if (!res.ok) throw new Error(`Failed to load constituent votes (${res.status})`);
-		return res.json() as Promise<{
-			billId: string;
-			results: { bioguideId: string; yes: number; no: number; total: number }[];
-		}>;
+		return res.json() as Promise<LocalVotes>;
 	},
 	// FEC donor summary for a member (cached server-side). 404 = no FEC mapping.
 	getMemberDonors: async (bioguideId: string, signal?: AbortSignal) => {

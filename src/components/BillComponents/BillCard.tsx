@@ -236,7 +236,7 @@ export const BillCard = ({
 									<div dangerouslySetInnerHTML={{ __html: safeSummaryHtml }} />
 								))}
 							{translateError && <div className='translate-error'>{translateError}</div>}
-							{/* How this member's constituents (app users) voted — flows into the slides. */}
+							{/* How app users in the viewer's state and district voted — flows into the slides. */}
 							<ConstituentVotes
 								billId={bill.id}
 								active={isVisible}
