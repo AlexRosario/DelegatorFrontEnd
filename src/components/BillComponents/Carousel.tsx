@@ -53,6 +53,7 @@ const Carousel = ({ bills }: { bills: Bill[] }) => {
 				/>
 			)}
 			<BillCard
+				key={bill.id}
 				bill={bill}
 				className='active'
 			/>

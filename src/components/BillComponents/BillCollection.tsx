@@ -79,7 +79,7 @@ export const BillCollection = () => {
 						.map((bill, index) => (
 							<BillCard
 								bill={bill}
-								key={index}
+								key={bill.id ?? index}
 							/>
 						))
 				) : (

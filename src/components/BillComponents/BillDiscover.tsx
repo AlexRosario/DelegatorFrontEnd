@@ -50,6 +50,7 @@ export const BillDiscover = () => {
 		if (searchedBill && billNumberNotBlank) {
 			return (
 				<BillCard
+					key={searchedBill.id}
 					bill={searchedBill}
 					className='searched-bill'
 				/>
