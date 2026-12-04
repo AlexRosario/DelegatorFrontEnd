@@ -8,6 +8,7 @@ import { defaultUser } from '../providers/AuthProvider';
 import { useEffect } from 'react';
 import { Requests } from '../api';
 import { useScreenInfo } from '../providers/ScreenProvider';
+import { DeleteAccountDialog } from './DeleteAccountDialog';
 
 const NAV_ITEMS = [
 	{ label: 'Bills', screen: 'bills' },
@@ -23,6 +24,7 @@ export const Header = () => {
 	const [menuOpen, setMenuOpen] = useState(false);
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [scrolled, setScrolled] = useState(false);
+	const [deleteOpen, setDeleteOpen] = useState(false);
 	const isSignedIn = Boolean(user.username);
 
 	useEffect(() => {
@@ -39,6 +41,13 @@ export const Header = () => {
 		localStorage.clear();
 		// The session lives in an httpOnly cookie — ask the server to clear it.
 		await Requests.logout();
+		window.location.href = '/';
+	};
+
+	// After deletion the server has already cleared the session cookie.
+	const afterDelete = () => {
+		setUser(defaultUser);
+		localStorage.clear();
 		window.location.href = '/';
 	};
 
@@ -68,6 +77,16 @@ export const Header = () => {
 				className='log-out'
 				onClick={logOut}>
 				Log Out
+			</button>
+			<button
+				type='button'
+				className='delete-account-link'
+				onClick={() => {
+					setSettingsOpen(false);
+					setMenuOpen(false);
+					setDeleteOpen(true);
+				}}>
+				Delete account
 			</button>
 		</>
 	);
@@ -133,6 +152,12 @@ export const Header = () => {
 					)}
 				</div>
 			</div>
+			{deleteOpen && (
+				<DeleteAccountDialog
+					onClose={() => setDeleteOpen(false)}
+					onDeleted={afterDelete}
+				/>
+			)}
 		</>
 	);
 };

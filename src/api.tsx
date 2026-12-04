@@ -76,6 +76,20 @@ export const Requests = {
 			throw error instanceof Error ? error : new Error('Login failed');
 		}
 	},
+	// Permanently deletes the signed-in account and all its data; the server
+	// also clears the session cookie. Throws the server's error code.
+	deleteAccount: async (password: string) => {
+		const res = await fetch(`${API_BASE_URL}/account`, {
+			method: 'DELETE',
+			credentials: 'include',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ password }),
+		});
+		if (res.ok) return;
+		const body = await res.json().catch(() => ({}));
+		if (res.status === 401 && body.message !== 'invalid_password') throw new Error('login_required');
+		throw new Error(body.message || `delete_failed_${res.status}`);
+	},
 	// The session cookie is httpOnly — only the server can clear it.
 	logout: async () => {
 		try {
