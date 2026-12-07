@@ -19,7 +19,12 @@ export const Home = () => {
 					<span>DELE</span>
 					<span>GATOR</span>
 				</h1>
-				<p className='home-tagline'>The Feed</p>
+				<p className='home-tagline'>
+					"...let us never forget that government is ourselves and not an alien power over us. The ultimate rulers of
+					our democracy are not a President and Senators and Congressmen and Government officials but the voters of this
+					country." <br></br>
+					<b>-Franklin D. Roosevelt</b>
+				</p>
 				<ul className='home-features'>
 					<li>📜 Every bill, summarized — with plain-English translations</li>
 					<li>🗳️ Vote yourself, then see how your representatives measure up</li>

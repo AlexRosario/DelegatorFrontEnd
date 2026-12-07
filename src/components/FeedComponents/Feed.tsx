@@ -190,7 +190,7 @@ export const Feed = () => {
 			<Header />
 			<main className='feed'>
 				<section className='feed-hero'>
-					<h1>E. Pluribus Doobum</h1>
+					<h1>The Feed</h1>
 					<p className='feed-hero_lede'>
 						Posts from members of Congress, federal agencies and independent newsrooms, taken straight from their own
 						accounts.
