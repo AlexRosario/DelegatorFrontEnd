@@ -10,6 +10,14 @@ import App from './App';
 import { Feed } from './components/FeedComponents/Feed';
 import { Toaster } from 'react-hot-toast';
 import { PrototypeBanner } from './components/PrototypeBanner';
+import { LegalPage } from './components/LegalPage';
+import { SiteFooter } from './components/SiteFooter';
+import privacySource from './content/privacy.md?raw';
+import termsSource from './content/terms.md?raw';
+
+// Bump when the matching doc changes.
+const PRIVACY_UPDATED = 'December 7, 2026';
+const TERMS_UPDATED = 'December 7, 2026';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
 	<React.StrictMode>
@@ -36,10 +44,31 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 							element={<Home />}
 						/>
 						<Route
+							path='/privacy'
+							element={
+								<LegalPage
+									title='Privacy Policy'
+									source={privacySource}
+									updated={PRIVACY_UPDATED}
+								/>
+							}
+						/>
+						<Route
+							path='/terms'
+							element={
+								<LegalPage
+									title='Terms of Service'
+									source={termsSource}
+									updated={TERMS_UPDATED}
+								/>
+							}
+						/>
+						<Route
 							path='*'
 							element={<div>Not Found</div>}
 						/>
 					</Routes>
+					<SiteFooter />
 				</BrowserRouter>
 			</ScreenProvider>
 		</AuthProvider>

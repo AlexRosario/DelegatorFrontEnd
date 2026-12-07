@@ -358,6 +358,22 @@ export const Register = () => {
 						<span>I am 13 years of age or older.</span>
 					</label>
 
+					<p className='register-legal'>
+						By creating an account, you agree to the{' '}
+						<Link
+							to='/terms'
+							target='_blank'>
+							Terms of Service
+						</Link>{' '}
+						and{' '}
+						<Link
+							to='/privacy'
+							target='_blank'>
+							Privacy Policy
+						</Link>
+						.
+					</p>
+
 					<TurnstileWidget
 						onToken={setTurnstileToken}
 						resetKey={turnstileReset}
