@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { SignIn } from '../auth-components/SignIn';
-import mainLogo from '../assets/main-logo.png';
+// main-logo.png trimmed to the art, so it lines up with the text's left edge and the quote sits right under it.
+import mainLogo from '../assets/main-logo-cropped.png';
 
 export const Home = () => {
 	return (
@@ -9,16 +10,14 @@ export const Home = () => {
 				<Link
 					to='/'
 					className='home-logo-link'>
-					<img
-						src={mainLogo}
-						alt='Delegator'
+					{/* The logo's shape masks a red-to-blue gradient (see .home-logo). */}
+					<span
+						role='img'
+						aria-label='Delegator'
 						className='home-logo'
+						style={{ WebkitMaskImage: `url(${mainLogo})`, maskImage: `url(${mainLogo})` }}
 					/>
 				</Link>
-				<h1>
-					<span>DELE</span>
-					<span>GATOR</span>
-				</h1>
 				<p className='home-tagline'>
 					"...let us never forget that government is ourselves and not an alien power over us. The ultimate rulers of
 					our democracy are not a President and Senators and Congressmen and Government officials but the voters of this

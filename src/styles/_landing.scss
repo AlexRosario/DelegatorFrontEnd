@@ -25,26 +25,22 @@
 
 .home-logo-link {
 	display: flex;
+	// Full column width, so the logo's percentage width has something to resolve against.
+	width: 100%;
+	margin-bottom: 1.25rem;
 }
 
 .home-logo {
-	height: 130px;
-}
-
-.home h1 {
-	font-size: clamp(2.6rem, 5.5vw, 4rem);
-	font-weight: 900;
-	letter-spacing: 2px;
-	margin: 0;
-	line-height: 1;
-
-	span:nth-child(1) {
-		color: var(--red);
-	}
-
-	span:nth-child(2) {
-		color: var(--lightblue);
-	}
+	// 4x the original 130px. The trimmed art is 1200 of the original 1667px width,
+	// so 374px here = the same visible size as 520px of the untrimmed image.
+	width: min(374px, 100%);
+	aspect-ratio: 1200 / 331;
+	// The image (set inline as the mask) supplies the shape; the gradient supplies the color.
+	background: linear-gradient(90deg, var(--red), var(--lightblue));
+	-webkit-mask-size: 100% 100%;
+	mask-size: 100% 100%;
+	-webkit-mask-repeat: no-repeat;
+	mask-repeat: no-repeat;
 }
 
 .home-tagline {
@@ -176,8 +172,12 @@
 		align-items: center;
 		text-align: center;
 	}
+	.home-logo-link {
+		justify-content: center;
+		margin-bottom: 3.75rem; // 60px
+	}
 	.home-logo {
-		height: 100px;
+		width: min(288px, 100%);
 	}
 	.home-features {
 		text-align: left;
