@@ -211,8 +211,12 @@ export const Requests = {
 	// congressional district it resolves to (free, authoritative, key-less).
 	verifyAddress: async (address: { street: string; city: string; state: string; zipcode: string }) => {
 		try {
-			const params = new URLSearchParams(address).toString();
-			const res = await fetch(`${API_BASE_URL}/location/verify?${params}`);
+			// POST, not GET: a query string would put the address in hosting request logs.
+			const res = await fetch(`${API_BASE_URL}/location/verify`, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify(address),
+			});
 			return (await res.json()) as {
 				valid: boolean;
 				matchedAddress?: string;
