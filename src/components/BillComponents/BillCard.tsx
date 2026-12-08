@@ -5,6 +5,7 @@ import type { Bill } from '../../types';
 import { VoteButton } from './VoteButton';
 import { VoteButtons } from './VoteButtons';
 import { ComButton } from './ComButton';
+import { FollowButton } from './FollowButton';
 import { Requests } from '../../api';
 import { Link } from 'react-router-dom';
 import { useOnScreen } from '../../hooks/useOnScreen';
@@ -319,6 +320,7 @@ export const BillCard = ({
 						{chatOpen ? '✕ Close' : `💬 ${commentCount}`}
 					</b>
 					<ComButton bill={bill} />
+					<FollowButton billId={bill.id} />
 					{!textLink ? (
 						<b
 							className='bill-fulltext-toggle'

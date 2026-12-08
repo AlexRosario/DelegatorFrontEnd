@@ -14,6 +14,7 @@ We collect only what Delegator needs to work.
 | Street address, city, state, ZIP code | Finding your congressional district and your representatives; including with your message when you send one to a representative |
 | Your state and district | Showing your representatives and the totals for your area |
 | Your votes on bills | Your vote history and the anonymous totals for your state and district |
+| Topics you choose and bills you follow | Putting bills you care about first on What's Moving. Optional; change them in Settings → Your topics or with the Follow button. |
 | Your comments | Public discussion on bills |
 | Your messages to representatives | Saving what you write; once direct delivery launches, sending it to the office you choose |
 | Confirmation that you're 13 or older, and that you live at your address | Eligibility |
@@ -34,6 +35,7 @@ We don't use advertising trackers or analytics tools, and we don't sell or rent 
 - Your email address.
 - Your street address, city or ZIP code.
 - Your messages to representatives, except to the office you send them to.
+- The topics you choose and the bills you follow.
 
 ## Who we share data with
 
@@ -63,7 +65,7 @@ Some browsers send a "Do Not Track" signal. Delegator doesn't track you across o
 
 We keep your data while your account exists, and you can delete it at any time.
 
-- **Delete your account:** go to Settings → Delete account and enter your password. We immediately and permanently delete your account, address, email, every vote, every comment and every message. Vote totals that included you shrink right away.
+- **Delete your account:** go to Settings → Delete account and enter your password. We immediately and permanently delete your account, address, email, every vote, every comment, every message, and your topics and followed bills. Vote totals that included you shrink right away.
 - **Get a copy of your data:** email privacy@delegatorus.org and we'll send it to you.
 - **Correct your data:** email us to fix your address or other details.
 - **Ask a question or make a request:** email privacy@delegatorus.org.

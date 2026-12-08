@@ -312,3 +312,32 @@ export type DonorSummary = {
 	topPacs: DonorEntry[];
 	fetchedAt: string;
 };
+
+// What's Moving (GET /log): a ranked list of bills, each with one action.
+export type WhatsMovingTab = 'pertinent' | 'trending';
+export type WhatsMovingEntry = {
+	billId: string;
+	title: string;
+	headline: string | null; // aiSummary.headline
+	// Pertinent only: how close the bill is to becoming law.
+	tier?: 'toPresident' | 'vetoed' | 'passedBoth' | 'passedOneChamber' | 'reported' | 'introduced';
+	// pending = no movement this week; active/update are Trending (v1) types.
+	type: 'pending' | 'advanced' | 'rollcall' | 'yourRep' | 'active' | 'update' | 'mentioned';
+	line: string; // "H.R. 2913 is waiting on a Senate vote. It passed the House on Jun 4."
+	whyYou: string | null; // signed-in only: "Your representative voted Yes."
+	tags: string[];
+	action: 'vote' | 'message' | 'read'; // Pertinent never sends 'read' (every bill is pending)
+	myVote?: 'Yes' | 'No' | null; // signed-in reader's own vote
+	followed?: boolean; // the signed-in reader follows this bill
+	eventDate: string | null; // YYYY-MM-DD the line refers to
+	score?: number; // Trending only
+};
+export type WhatsMovingResponse = {
+	tab: WhatsMovingTab;
+	generatedAt: string;
+	entries: WhatsMovingEntry[];
+	nextCursor?: string | null; // null or absent = no more pages
+};
+
+// A congress.gov policy area a reader can follow on What's Moving.
+export type Topic = { name: string; billCount: number };

@@ -1,0 +1,192 @@
+@use 'tokens' as *;
+
+/* ---- What's Moving (home page): ranked bill log ---- */
+// Builds on the newsprint look in _feed.scss (feed-page, feed-hero, feed-cta, feed-chip).
+$moving-ink: var(--ink);
+$moving-muted: var(--ink-muted);
+$moving-rule: var(--ink-rule);
+$moving-serif: Georgia, 'Times New Roman', serif;
+
+.moving-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.moving-row {
+	border-bottom: 1px solid $moving-rule;
+}
+
+.moving-row_main {
+	display: grid;
+	grid-template-columns: 2.5rem 1fr auto;
+	align-items: start;
+	gap: 1rem;
+	padding: 1.25rem 0;
+}
+
+.moving-row_rank {
+	font-family: $moving-serif;
+	font-size: 1.75rem;
+	font-weight: 900;
+	line-height: 1;
+	color: $moving-muted;
+}
+
+// The whole text block is the open/close button; undo the global button style
+// in index.css (shadow, radius, auto margins, focus background).
+.moving-row_body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+	width: 100%;
+	height: auto;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+
+	&:focus,
+	&:focus-visible {
+		background: none;
+	}
+
+	&:hover .moving-row_title {
+		color: var(--red);
+	}
+}
+
+.moving-row_title {
+	font-family: $moving-serif;
+	font-size: 1.2rem;
+	font-weight: 700;
+	line-height: 1.3;
+	color: $moving-ink;
+}
+
+// Where the bill stands, e.g. "H.R. 2347 passed the House, 218–210."
+.moving-row_line {
+	font-weight: 600;
+	line-height: 1.4;
+	color: $moving-ink;
+}
+
+.moving-row_headline {
+	color: $moving-muted;
+	line-height: 1.5;
+}
+
+.moving-row_why {
+	font-weight: 600;
+	color: var(--lightblue);
+}
+
+.moving-row_meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 0.25rem;
+	font-size: 0.8rem;
+	color: $moving-muted;
+}
+
+.moving-row_tag {
+	padding: 0.1rem 0.5rem;
+	border: 1px solid $moving-rule;
+	font-size: 0.7rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.08em;
+}
+
+.moving-row_action {
+	margin: 0;
+	border-radius: 0;
+	box-shadow: none;
+	font-family: inherit;
+	white-space: nowrap;
+	text-align: center;
+}
+
+// The list scrolls inside its own box, about 5 rows tall; the page doesn't move.
+.moving-scroll {
+	max-height: min(40rem, 75vh);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	border-bottom: 2px solid $moving-ink;
+	scrollbar-gutter: stable;
+
+	&:focus-visible {
+		outline: 2px solid var(--lightblue);
+		outline-offset: 2px;
+	}
+}
+
+.moving-row.is-selected {
+	background: var(--surface-alt);
+
+	.moving-row_title {
+		color: var(--red);
+	}
+}
+
+// Last list item: triggers the next page when it scrolls into view.
+.moving-more {
+	min-height: 2.5rem;
+	padding: 0.75rem 0;
+	text-align: center;
+	font-size: 0.85rem;
+	color: $moving-muted;
+}
+
+// The chosen bill's card, under the list.
+.moving-selected {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 1.5rem 0 0;
+	scroll-margin-top: 1rem;
+}
+
+.moving-selected_close {
+	align-self: flex-end;
+	margin: 0;
+	padding: 0.3rem 0.6rem;
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
+	background: none;
+	color: $moving-muted;
+	font: inherit;
+	font-size: 0.85rem;
+
+	&:hover,
+	&:focus,
+	&:focus-visible {
+		background: none;
+		color: var(--red);
+	}
+}
+
+// Phones: the action button drops under the text, full width.
+@media (max-width: 600px) {
+	.moving-row_main {
+		grid-template-columns: 1.75rem 1fr;
+	}
+
+	.moving-row_rank {
+		font-size: 1.35rem;
+	}
+
+	.moving-row_action {
+		grid-column: 2;
+	}
+}

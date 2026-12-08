@@ -1,4 +1,5 @@
 import { useDisplayBills } from '../../providers/BillProvider';
+import { PillSelect } from '../PillSelect';
 import { allPolicies } from '../../constants/policy-terms';
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -45,20 +46,16 @@ export const BillCollectionFilter: React.FC<BillFilterProps> = ({ filterType, se
 
 			<div className='subject-fields'>
 				{filterType === 'policy' && (
-					<select
+					<PillSelect
+						label='Policy subject'
+						className='pill-select--wide'
 						value={billSubject || 'default'}
-						onChange={(e) => {
-							setBillSubject(e.target.value);
-						}}>
-						<option value='default'>Select a subject by suggested policy terms</option>
-						{allPolicies.map((policy) => (
-							<option
-								key={policy}
-								value={policy}>
-								{policy}
-							</option>
-						))}
-					</select>
+						options={[
+							{ value: 'default', label: 'Select a subject by suggested policy terms' },
+							...allPolicies.map((policy) => ({ value: policy, label: policy })),
+						]}
+						onChange={(subject) => setBillSubject(subject === 'default' ? '' : subject)}
+					/>
 				)}
 				{filterType === 'legislative-term' && (
 					<div className='legislative-term'>

@@ -157,7 +157,7 @@
 .select-wrapper {
 	position: relative;
 	display: inline-block;
-	width: 140px;
+	width: 170px; // fits "Newest introduced" and "All Bills (19447)"
 }
 
 .select-wrapper select {
@@ -242,3 +242,111 @@
 	opacity: 0.75;
 }
 
+
+/* Hopper dropdowns (PillSelect): the list opens directly under its pill. */
+.pill-select {
+	position: relative;
+	display: inline-block;
+	width: 170px;
+}
+
+.pill-select--compact {
+	width: 90px;
+}
+
+.pill-select--wide {
+	width: min(340px, 100%);
+}
+
+.pill-select_button {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	width: 100%;
+	margin: 0;
+	padding: 8px 12px;
+	border: 1px solid rgba($lightblue, 0.45);
+	border-radius: 400px;
+	box-shadow: none;
+	background-color: var(--surface-alt);
+	color: var(--lightblue);
+	font-size: 12px;
+	font-weight: 600;
+	cursor: pointer;
+
+	&:hover,
+	&:focus {
+		background-color: var(--surface-alt);
+		border-color: var(--lightblue);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--lightblue);
+		border-color: transparent;
+	}
+}
+
+.pill-select_value {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.pill-select_list {
+	width: max-content;
+	position: absolute;
+	top: calc(100% + 6px);
+	left: 50%;
+	transform: translateX(-50%);
+	z-index: 50;
+	min-width: 100%;
+	max-width: 90vw; // long policy terms wrap instead of running off a phone screen
+	max-height: 320px;
+	overflow-y: auto;
+	margin: 0;
+	padding: 6px 0;
+	list-style: none;
+	border: 1px solid rgba($lightblue, 0.45);
+	border-radius: 12px;
+	background-color: var(--surface);
+	box-shadow: 0 8px 24px var(--shadow);
+	text-align: left;
+}
+
+.pill-select_option {
+	padding: 7px 14px;
+	color: var(--text);
+	font-size: 12px;
+	cursor: pointer;
+
+	&.is-active {
+		background-color: rgba($lightblue, 0.12);
+	}
+
+	&.is-selected {
+		color: var(--lightblue);
+		font-weight: 700;
+	}
+
+	// Group heading (e.g. "By stage") above the first option of a group.
+	&.group-start {
+		margin-top: 6px;
+		padding-top: 24px;
+		border-top: 1px solid var(--hairline);
+		position: relative;
+
+		&::before {
+			content: attr(data-group);
+			position: absolute;
+			top: 6px;
+			left: 14px;
+			font-size: 10px;
+			font-weight: 700;
+			letter-spacing: 0.08em;
+			text-transform: uppercase;
+			color: var(--text);
+			opacity: 0.6;
+		}
+	}
+}

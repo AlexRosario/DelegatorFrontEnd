@@ -2,13 +2,14 @@ import { faHamburger, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import mainLogo from '../assets/main-logo.png';
 import { useAuthInfo } from '../providers/AuthProvider';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { defaultUser } from '../providers/AuthProvider';
 import { useEffect } from 'react';
 import { Requests } from '../api';
 import { useScreenInfo } from '../providers/ScreenProvider';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
+import { TopicsDialog } from './TopicsDialog';
 
 const NAV_ITEMS = [
 	{ label: 'Bills', screen: 'bills' },
@@ -25,6 +26,7 @@ export const Header = () => {
 	const [settingsOpen, setSettingsOpen] = useState(false);
 	const [scrolled, setScrolled] = useState(false);
 	const [deleteOpen, setDeleteOpen] = useState(false);
+	const [topicsOpen, setTopicsOpen] = useState(false);
 	const isSignedIn = Boolean(user.username);
 
 	useEffect(() => {
@@ -51,6 +53,9 @@ export const Header = () => {
 		window.location.href = '/';
 	};
 
+	// Stable, so the dialog's load effect doesn't re-run on header re-renders.
+	const closeTopics = useCallback(() => setTopicsOpen(false), []);
+
 	const goTo = (screen: string) => {
 		setScreenSelect(screen);
 		setMenuOpen(false);
@@ -72,6 +77,16 @@ export const Header = () => {
 	const accountItems = (
 		<>
 			<span className='header-dropdown-user'>{user.username}</span>
+			<button
+				type='button'
+				className='topics-link'
+				onClick={() => {
+					setSettingsOpen(false);
+					setMenuOpen(false);
+					setTopicsOpen(true);
+				}}>
+				Your topics
+			</button>
 			<button
 				type='button'
 				className='log-out'
@@ -107,22 +122,29 @@ export const Header = () => {
 				{isSignedIn && (
 					<nav className='header-nav'>
 						{navLinks}
-						<button
-							type='button'
-							className={`header-nav-link ${settingsOpen ? 'active' : ''}`}
-							aria-expanded={settingsOpen}
-							onClick={() => setSettingsOpen(!settingsOpen)}>
-							Settings
-						</button>
+						{/* Anchors the Settings menu directly under its button. */}
+						<div className='settings-anchor'>
+							<button
+								type='button'
+								className={`header-nav-link ${settingsOpen ? 'active' : ''}`}
+								aria-expanded={settingsOpen}
+								onClick={() => setSettingsOpen(!settingsOpen)}>
+								Settings
+							</button>
+							{settingsOpen && <div className='header-dropdown settings-dropdown'>{accountItems}</div>}
+						</div>
 					</nav>
 				)}
 
 				<div className='header-user'>
 					<div className='header-actions'>
-						<span className='live-feed-badge'>
+						{/* The Feed moved from / to /feed when What's Moving became the home page. */}
+						<Link
+							to='/feed'
+							className='live-feed-badge'>
 							<span className='live-feed-dot' />
 							<span className='live-feed-label'>Live feed</span>
-						</span>
+						</Link>
 						{!isSignedIn && pathname === '/bills' && (
 							<Link
 								to='/home'
@@ -142,7 +164,6 @@ export const Header = () => {
 						)}
 					</div>
 
-					{isSignedIn && settingsOpen && <div className='header-dropdown settings-dropdown'>{accountItems}</div>}
 					{isSignedIn && menuOpen && (
 						<div className='header-dropdown mobile-menu'>
 							{navLinks}
@@ -152,6 +173,7 @@ export const Header = () => {
 					)}
 				</div>
 			</div>
+			{topicsOpen && <TopicsDialog onClose={closeTopics} />}
 			{deleteOpen && (
 				<DeleteAccountDialog
 					onClose={() => setDeleteOpen(false)}

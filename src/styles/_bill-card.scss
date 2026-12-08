@@ -316,6 +316,7 @@
 	button,
 	.bill-chat-toggle,
 	.contact-toggle,
+	.bill-follow-toggle,
 	.bill-fulltext-toggle,
 	.bill-url {
 		margin: 0;
@@ -335,6 +336,7 @@
 	button:hover:not(:disabled),
 	.bill-chat-toggle:hover,
 	.contact-toggle:hover,
+	.bill-follow-toggle:hover,
 	.bill-fulltext-toggle:hover,
 	.bill-url:hover {
 		background-color: rgba($lightblue, 0.1);
@@ -348,6 +350,14 @@
 
 .bill-flip-toggle {
 	margin: 0;
+}
+
+// Followed: filled, so it reads as "on" at a glance (beats the footer's hover).
+.bill-footer-actions .bill-follow-toggle.is-following,
+.bill-footer-actions .bill-follow-toggle.is-following:hover {
+	background-color: var(--lightblue);
+	border-color: var(--lightblue);
+	color: #fff;
 }
 
 .translate-error {

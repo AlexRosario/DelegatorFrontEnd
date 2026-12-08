@@ -3,11 +3,10 @@ import BillCard from './BillCard';
 import { searchForBill, Requests } from '../../api';
 import type { Bill } from '../../types';
 import { useDisplayBills } from '../../providers/BillProvider';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faCaretDown } from '@fortawesome/free-solid-svg-icons';
 import { BillFeed } from './BillFeed';
 import { RepStrip } from '../RepComponents/RepStrip';
-import { BILL_FACETS, facetCount, type BillFacetCounts } from '../../constants/billFacets';
+import { PillSelect } from '../PillSelect';
+import { BILL_FACETS, BILL_SORTS, facetCount, type BillFacetCounts, type BillSort } from '../../constants/billFacets';
 
 export const BillDiscover = () => {
 	const [searchedBill, setSearchedBill] = useState<Bill | null>(null);
@@ -17,7 +16,7 @@ export const BillDiscover = () => {
 	const isNumeric = (billNumber: string) => {
 		return /^\d+$/.test(billNumber) && billNumber.length > 0;
 	};
-	const { congress, setBillFilter, setCurrentIndex, searchType } = useDisplayBills();
+	const { congress, billFilter, setBillFilter, setCurrentIndex, searchType, billSort, setBillSort } = useDisplayBills();
 
 	// Server truth about facet sizes: label counts in the menu and hide facets
 	// with nothing in them. Menu still works (uncounted) if the fetch fails.
@@ -99,18 +98,13 @@ export const BillDiscover = () => {
 					{searchType === 'bill-number' && (
 						<div className='bill-number'>
 							<div className='bill-type-selector'>
-								<select
-									name=''
-									id=''
-									onChange={(e) => setBillType(e.target.value)}>
-									{billTypeArray.map((billType) => (
-										<option
-											key={billType}
-											value={billType}>
-											{billType}
-										</option>
-									))}
-								</select>
+								<PillSelect
+									label='Bill type'
+									className='pill-select--compact'
+									value={billType}
+									options={billTypeArray.map((type) => ({ value: type, label: type }))}
+									onChange={setBillType}
+								/>
 							</div>
 							<div className='bill-type-selector'>
 								<input
@@ -126,39 +120,29 @@ export const BillDiscover = () => {
 							</div>
 						</div>
 					)}{' '}
+					{/* Custom dropdowns: their lists always open directly under the pill. */}
 					{searchType == 'hopper' && (
-						<div className='select-wrapper'>
-							<select
-								onChange={(e) => {
-									setCurrentIndex(0);
-									setBillFilter(e.target.value);
-								}}>
-								{/* The menu IS the config: one BILL_FACETS entry per option,
-								    sized and pruned by server counts. */}
-								{ungrouped.map((facet) => (
-									<option
-										key={facet.label}
-										value={facet.label}>
-										{optionLabel(facet)}
-									</option>
-								))}
-								{stageGroup.length > 0 && (
-									<optgroup label='By stage'>
-										{stageGroup.map((facet) => (
-											<option
-												key={facet.label}
-												value={facet.label}>
-												{optionLabel(facet)}
-											</option>
-										))}
-									</optgroup>
-								)}
-							</select>
-							<FontAwesomeIcon
-								icon={faCaretDown}
-								className='caret-select'
-							/>
-						</div>
+						<PillSelect
+							label='Filter bills'
+							value={billFilter}
+							options={[
+								...ungrouped.map((facet) => ({ value: facet.label, label: optionLabel(facet) })),
+								...stageGroup.map((facet) => ({ value: facet.label, label: optionLabel(facet), group: 'By stage' })),
+							]}
+							onChange={(label) => {
+								setCurrentIndex(0);
+								setBillFilter(label);
+							}}
+						/>
+					)}
+					{/* What's new by default; bills that moved show on What's Moving. */}
+					{searchType == 'hopper' && (
+						<PillSelect
+							label='Sort bills'
+							value={billSort}
+							options={BILL_SORTS.map(([value, label]) => ({ value, label }))}
+							onChange={(sort) => setBillSort(sort as BillSort)}
+						/>
 					)}
 				</div>
 			</div>

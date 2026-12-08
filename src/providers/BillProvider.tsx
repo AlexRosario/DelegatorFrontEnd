@@ -4,6 +4,7 @@ import { Requests } from '../api';
 import type { Bill, Vote } from '../types';
 import { useAuthInfo } from './AuthProvider';
 import { BILL_FACETS, DEFAULT_FACET, facetByLabel } from '../constants/billFacets';
+import type { BillSort } from '../constants/billFacets';
 
 const PAGE_SIZE = 20;
 /** Fetch another page when the discover pool drops to this many unseen bills. */
@@ -37,6 +38,9 @@ type TBillProvider = {
 	/** Active facet label — must match a BILL_FACETS entry. */
 	billFilter: string;
 	setBillFilter: (filter: string) => void;
+	/** Hopper order; changing it reloads every facet from the first page. */
+	billSort: BillSort;
+	setBillSort: (sort: BillSort) => void;
 	activeBillTab: BillTab;
 	setActiveBillTab: (tab: BillTab) => void;
 	// User votes
@@ -64,6 +68,8 @@ export const BillContext = createContext<TBillProvider>({
 	setBillSubject: () => {},
 	billFilter: 'All Bills',
 	setBillFilter: () => {},
+	billSort: 'introduced',
+	setBillSort: () => {},
 	activeBillTab: 'discover-bills',
 	setActiveBillTab: () => {},
 	voteLog: [],
@@ -87,6 +93,18 @@ export const BillProvider = ({ children }: { children: ReactNode }) => {
 	const [activeBillTab, setActiveBillTab] = useState<BillTab>('discover-bills');
 	const [billSubject, setBillSubject] = useState('');
 	const [billFilter, setBillFilter] = useState<string>(DEFAULT_FACET.label);
+	const [billSort, setBillSortState] = useState<BillSort>('introduced');
+	// The sort a page was requested under; a page that lands after the sort
+	// changed belongs to the old order and is dropped.
+	const sortRef = useRef<BillSort>('introduced');
+	const setBillSort = (sort: BillSort) => {
+		if (sort === sortRef.current) return;
+		sortRef.current = sort;
+		setBillSortState(sort);
+		setPools(EMPTY_POOLS);
+		setCurrentIndex(0);
+		isFetchingRef.current = false;
+	};
 	const [congress] = useState(119);
 	const [currentIndex, setCurrentIndex] = useState(0);
 	const [searchType, setSearchType] = useState<SearchType>('hopper');
@@ -125,13 +143,16 @@ export const BillProvider = ({ children }: { children: ReactNode }) => {
 	 *  server-side vote exclusion (the DB owns the votes); the client-side filter
 	 *  above stays as instant-feedback for votes cast this session. */
 	const fetchNextPage = async (key: string, offset: number) => {
+		const sort = sortRef.current;
 		const data = await Requests.getBillsFromDb({
 			congress,
 			offset,
 			limit: PAGE_SIZE,
 			query: facetByLabel(key).query,
 			voted: user.id ? 'exclude' : undefined,
+			sort,
 		});
+		if (sort !== sortRef.current) return;
 		const incoming = (data?.bills ?? []) as Bill[];
 		setPools((prev) => {
 			const pool = prev[key];
@@ -220,7 +241,7 @@ export const BillProvider = ({ children }: { children: ReactNode }) => {
 				isFetchingRef.current = false;
 			});
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [billFilter, currentIndex, pools, votedOnThisBill, voteLog, user.id]);
+	}, [billFilter, billSort, currentIndex, pools, votedOnThisBill, voteLog, user.id]);
 
 	return (
 		<BillContext.Provider
@@ -236,6 +257,8 @@ export const BillProvider = ({ children }: { children: ReactNode }) => {
 				setBillSubject,
 				billFilter,
 				setBillFilter,
+				billSort,
+				setBillSort,
 				activeBillTab,
 				setActiveBillTab,
 				voteLog,

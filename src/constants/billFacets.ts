@@ -19,7 +19,16 @@ export type BillStage =
 export type BillQuery = {
 	stage?: BillStage[];
 	hasRollCall?: boolean;
+	/** Leave out finished bills (became law, failed, simple resolutions agreed to). */
+	pending?: boolean;
 };
+
+/** Hopper order: what's new (default) or what changed most recently. */
+export type BillSort = 'introduced' | 'updated';
+export const BILL_SORTS: [BillSort, string][] = [
+	['introduced', 'Newest introduced'],
+	['updated', 'Recently updated'],
+];
 
 export type BillFacet = {
 	label: string;
@@ -29,7 +38,8 @@ export type BillFacet = {
 };
 
 export const BILL_FACETS: BillFacet[] = [
-	{ label: 'All Bills', query: {} },
+	// The hopper shows what's new and still open; stage filters reach finished bills.
+	{ label: 'All Bills', query: { pending: true } },
 	{ label: 'With Roll Calls', query: { hasRollCall: true } },
 	{ label: 'Introduced', group: 'By stage', query: { stage: ['Introduced'] } },
 	{ label: 'In Committee', group: 'By stage', query: { stage: ['In Committee'] } },
@@ -50,6 +60,8 @@ export const facetByLabel = (label: string): BillFacet =>
 /** Shape of GET /bills/facets — counts for menu display and empty-facet hiding. */
 export type BillFacetCounts = {
 	total: number;
+	/** total minus finished bills (servers without it: undefined). */
+	pendingTotal?: number;
 	rollCall: number;
 	stages: Record<string, number>;
 };
@@ -59,5 +71,6 @@ export const facetCount = (facet: BillFacet, counts: BillFacetCounts | null): nu
 	if (!counts) return null;
 	if (facet.query.hasRollCall) return counts.rollCall;
 	if (facet.query.stage) return facet.query.stage.reduce((sum, stage) => sum + (counts.stages[stage] ?? 0), 0);
+	if (facet.query.pending && typeof counts.pendingTotal === 'number') return counts.pendingTotal;
 	return counts.total;
 };

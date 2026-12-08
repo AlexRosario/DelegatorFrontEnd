@@ -3,6 +3,7 @@ import type { Bill, CongressMember } from '../../types';
 import { useDisplayMember } from '../../providers/MemberProvider';
 import { useDisplayBills } from '../../providers/BillProvider';
 import { Requests } from '../../api';
+import { PresidentContact } from './PresidentContact';
 import { chamberHasPassed, chamberPassage, billStillInCongress, PASSAGE_LABEL } from '../../utils/passage-utils';
 
 /**
@@ -326,7 +327,11 @@ export const ComButton = ({ bill }: { bill: Bill }) => {
 		<>
 			<b
 				className='contact-toggle'
-				title='Contact your representative and senators about this bill'
+				title={
+					bill.stage === 'To President'
+						? 'Contact the President and your members about this bill'
+						: 'Contact your representative and senators about this bill'
+				}
 				onClick={(e) => {
 					e.stopPropagation();
 					setOpen(true);
@@ -351,7 +356,8 @@ export const ComButton = ({ bill }: { bill: Bill }) => {
 							×
 						</button>
 						<h4 className='contact-modal-title'>
-							Contact your members about {bill.type.toUpperCase()} {bill.number}
+							{bill.stage === 'To President' ? 'Contact the President and your members' : 'Contact your members'} about{' '}
+							{bill.type.toUpperCase()} {bill.number}
 						</h4>
 						{(() => {
 							// When CWC delivery launches, sending will require a verified email +
@@ -364,6 +370,13 @@ export const ComButton = ({ bill }: { bill: Bill }) => {
 								</p>
 							) : null;
 						})()}
+						{/* Before the President: the one stage where the White House can still act. */}
+						{bill.stage === 'To President' && (
+							<PresidentContact
+								bill={bill}
+								stance={stance}
+							/>
+						)}
 						<ChamberSection
 							title='Your Representative — U.S. House'
 							note={chamberNote('House')}

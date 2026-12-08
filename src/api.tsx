@@ -1,5 +1,15 @@
-import type { AiSummary, BillCommentRecord, DistrictHistory, LocalVotes, DonorSummary, PastRep } from './types';
-import type { BillQuery, BillFacetCounts } from './constants/billFacets';
+import type {
+	AiSummary,
+	BillCommentRecord,
+	DistrictHistory,
+	LocalVotes,
+	DonorSummary,
+	PastRep,
+	Topic,
+	WhatsMovingResponse,
+	WhatsMovingTab,
+} from './types';
+import type { BillQuery, BillFacetCounts, BillSort } from './constants/billFacets';
 import { API_BASE_URL } from './config';
 import type { WireKind, WirePage, WirePlatform } from './components/FeedComponents/feedPosts';
 import { parseSenateVoteXML, parseHouseVoteXML } from './utils/parser-utils';
@@ -294,6 +304,7 @@ export const Requests = {
 		limit?: number;
 		query?: BillQuery;
 		voted?: 'exclude' | 'only';
+		sort?: BillSort;
 	}) => {
 		const params = new URLSearchParams({
 			congress: String(opts.congress),
@@ -302,6 +313,8 @@ export const Requests = {
 		});
 		if (opts.query?.stage?.length) params.set('stage', opts.query.stage.join(','));
 		if (opts.query?.hasRollCall) params.set('hasRollCall', 'true');
+		if (opts.query?.pending) params.set('pending', 'true');
+		if (opts.sort) params.set('sort', opts.sort);
 		if (opts.voted) params.set('voted', opts.voted);
 		try {
 			// Cookie-authenticated when a session exists; harmless for guests.
@@ -379,6 +392,57 @@ export const Requests = {
 		const res = await fetch(`${API_BASE_URL}/wire?${query}`, { signal });
 		if (!res.ok) throw new Error(`Failed to load The Wire (${res.status})`);
 		return res.json() as Promise<WirePage>;
+	},
+	// What's Moving. Public; the session cookie (when present) adds the reader's
+	// own "your rep" entries. Throws 'not_built' on 404 while the endpoint is new.
+	// asOf (YYYY-MM-DD) is for local testing only; the production backend ignores it.
+	getWhatsMoving: async (
+		tab: WhatsMovingTab,
+		opts: { cursor?: string | null; asOf?: string; signal?: AbortSignal } = {}
+	) => {
+		const { cursor, asOf, signal } = opts;
+		const query = new URLSearchParams({ tab, limit: '20' });
+		if (cursor) query.set('cursor', cursor);
+		if (asOf) query.set('asOf', asOf);
+		const res = await fetch(`${API_BASE_URL}/log?${query}`, { credentials: 'include', signal });
+		if (res.status === 404) throw new Error('not_built');
+		if (!res.ok) throw new Error(`Failed to load What's Moving (${res.status})`);
+		return res.json() as Promise<WhatsMovingResponse>;
+	},
+	// Personal preferences for What's Moving (spec: "Personal preferences").
+	// Policy areas a reader can follow, with how many current bills each has.
+	getTopics: async () => {
+		const res = await fetch(`${API_BASE_URL}/topics`);
+		if (!res.ok) throw new Error(`Failed to load topics (${res.status})`);
+		return (await res.json()) as { topics: Topic[] };
+	},
+	getMyTopics: async () => {
+		const res = await fetch(`${API_BASE_URL}/me/topics`, { credentials: 'include' });
+		if (!res.ok) throw new Error(`Failed to load your topics (${res.status})`);
+		return ((await res.json()) as { topics: string[] }).topics;
+	},
+	setMyTopics: async (topics: string[]) => {
+		const res = await fetch(`${API_BASE_URL}/me/topics`, {
+			method: 'PUT',
+			credentials: 'include',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ topics }),
+		});
+		if (!res.ok) throw new Error(`Failed to save your topics (${res.status})`);
+		// The saved set, sorted and de-duplicated by the server.
+		return ((await res.json()) as { topics: string[] }).topics;
+	},
+	getMyFollows: async () => {
+		const res = await fetch(`${API_BASE_URL}/me/follows`, { credentials: 'include' });
+		if (!res.ok) throw new Error(`Failed to load followed bills (${res.status})`);
+		return ((await res.json()) as { billIds: string[] }).billIds;
+	},
+	setFollow: async (billId: string, follow: boolean) => {
+		const res = await fetch(`${API_BASE_URL}/bills/${encodeURIComponent(billId)}/follow`, {
+			method: follow ? 'POST' : 'DELETE',
+			credentials: 'include',
+		});
+		if (!res.ok) throw new Error(`Failed to ${follow ? 'follow' : 'unfollow'} bill (${res.status})`);
 	},
 	getBillById: async (id: string, signal?: AbortSignal) => {
 		try {

@@ -1,0 +1,86 @@
+import type { WhatsMovingResponse, WhatsMovingTab } from '../../types';
+
+/*
+ * Sample What's Moving data, shown only in local development while the
+ * backend's GET /log returns 404. Never used in production builds.
+ */
+// YYYY-MM-DD, like the server sends.
+const daysAgo = (n: number) => {
+	const d = new Date(Date.now() - n * 86_400_000);
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+// Filler rows so the 5-tall scroll box has something to scroll in dev.
+const introduced = Array.from({ length: 12 }, (_, i) => ({
+	billId: `119-hr-${7000 + i}`,
+	title: `Sample Introduced Bill ${i + 1}`,
+	headline: null,
+	type: 'update' as const,
+	line: `H.R. ${7000 + i} is in the House Committee on Ways and Means.`,
+	whyYou: null,
+	tags: ['Introduced'],
+	action: 'vote' as const,
+	eventDate: daysAgo(10 + i),
+	score: 0,
+}));
+
+export const mockWhatsMoving = (tab: WhatsMovingTab): WhatsMovingResponse => ({
+	tab,
+	generatedAt: new Date().toISOString(),
+	nextCursor: null,
+	entries:
+		tab === 'pertinent'
+			? [
+					{
+						billId: '119-hr-2347',
+						title: 'Bipartisan American Affordability and Jobs Act of 2026',
+						headline: 'Expands the child tax credit and funds apprenticeship programs.',
+						type: 'yourRep',
+						line: 'H.R. 2347 passed the House, 218–210.',
+						whyYou: 'Your representative, Jane Doe, voted Yes.',
+						tags: ['Your rep', 'Passed House', 'Roll-call vote'],
+						action: 'message',
+						eventDate: daysAgo(1),
+						score: 92,
+					},
+					{
+						billId: '119-s-88',
+						title: 'Safer Streets Act',
+						headline: 'Creates grants for local violence-prevention programs.',
+						type: 'advanced',
+						line: 'S. 88 was reported by the Senate Judiciary Committee.',
+						whyYou: null,
+						tags: ['Cleared committee'],
+						action: 'vote',
+						eventDate: daysAgo(2),
+						score: 14,
+					},
+					{
+						billId: '119-hr-1189',
+						title: 'National Plan for Epilepsy Act',
+						headline: 'Directs HHS to write a national plan for epilepsy research and care.',
+						type: 'advanced',
+						line: 'H.R. 1189 was signed into law.',
+						whyYou: null,
+						tags: [],
+						action: 'read',
+						eventDate: daysAgo(3),
+						score: 41,
+					},
+					...introduced,
+				]
+			: [
+					{
+						billId: '119-hr-4382',
+						title: "America's Olympic and Paralympic Games Act",
+						headline: 'Sets federal support for hosting the 2028 Games.',
+						type: 'active',
+						line: '42 Delegator members weighed in on H.R. 4382 this week.',
+						whyYou: null,
+						tags: ['Active on Delegator'],
+						action: 'vote',
+						eventDate: daysAgo(1),
+						score: 30,
+					},
+				],
+});

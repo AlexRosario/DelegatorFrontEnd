@@ -1,0 +1,378 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Header } from '../HeaderComponent';
+import { useAuthInfo } from '../../providers/AuthProvider';
+import { BillProvider } from '../../providers/BillProvider';
+import { MemberProvider } from '../../providers/MemberProvider';
+import { Requests } from '../../api';
+import BillCard from '../BillComponents/BillCard';
+import type { Bill, WhatsMovingEntry, WhatsMovingTab } from '../../types';
+import { mockWhatsMoving } from './mockWhatsMoving';
+import { TOPICS_SAVED_EVENT } from '../TopicsDialog';
+
+/*
+ * What's Moving: the home page. Every pending bill in the current Congress,
+ * closest to becoming law first and ordered by pertinence to the reader, each
+ * with one action. The server ranks entries and writes each line; this page
+ * only renders them. The list scrolls inside its own box (about 5 rows tall)
+ * and loads more as it nears the bottom. Choosing a row opens that bill's full
+ * card below the list, where voting and messaging already live.
+ * Spec: "Bill Log Spec" doc, section "Closest to becoming law (v2)".
+ */
+
+// Trending is hidden until it has real attention signals (congress.gov most-viewed,
+// news, public discourse); see "Attention sources" in the spec. Add it back here.
+const TABS: [WhatsMovingTab, string][] = [['pertinent', 'Most pertinent']];
+
+const ACTION_LABELS: Record<WhatsMovingEntry['action'], string> = {
+	vote: 'Vote',
+	message: 'Message your rep',
+	read: 'Read summary',
+};
+
+const shortDate = new Intl.DateTimeFormat('en-US', {
+	month: 'short',
+	day: 'numeric',
+});
+
+// eventDate is a plain day ("2026-11-19"). Parse it as a local calendar day;
+// new Date("2026-11-19") would be UTC midnight, the evening before in the US.
+function localDay(day: string): Date {
+	const [y, m, d] = day.slice(0, 10).split('-').map(Number);
+	return new Date(y, m - 1, d);
+}
+
+// "Today", "Yesterday", "3 days ago", then a calendar date.
+function whenLabel(day: string): string {
+	const today = new Date();
+	today.setHours(0, 0, 0, 0);
+	const date = localDay(day);
+	const days = Math.round((today.getTime() - date.getTime()) / 86_400_000);
+	if (days <= 0) return 'Today';
+	if (days === 1) return 'Yesterday';
+	if (days < 7) return `${days} days ago`;
+	return shortDate.format(date);
+}
+
+type LoadState = 'loading' | 'ready' | 'error';
+
+// Local testing: open the page with ?asOf=2026-11-21 to see the log as of that day
+// (local bill data can be weeks old). Never read in production builds.
+const DEV_AS_OF = import.meta.env.DEV
+	? (new URLSearchParams(window.location.search).get('asOf') ?? undefined)
+	: undefined;
+
+const EntryRow = ({
+	entry,
+	rank,
+	isSignedIn,
+	selected,
+	onSelect,
+}: {
+	entry: WhatsMovingEntry;
+	rank: number;
+	isSignedIn: boolean;
+	selected: boolean;
+	onSelect: () => void;
+}) => {
+	// Signed-out readers can open and read any bill; acting on one needs an account.
+	const needsAccount = !isSignedIn && entry.action !== 'read';
+	// Before the President, messaging includes the White House (see PresidentContact).
+	const actionLabel =
+		entry.action === 'message' && entry.tier === 'toPresident' ? 'Tell the President' : ACTION_LABELS[entry.action];
+
+	return (
+		<li className={`moving-row${selected ? ' is-selected' : ''}`}>
+			<div className='moving-row_main'>
+				<span
+					className='moving-row_rank'
+					aria-hidden='true'>
+					{rank}
+				</span>
+				<button
+					type='button'
+					className='moving-row_body'
+					aria-pressed={selected}
+					aria-controls='moving-selected-bill'
+					onClick={onSelect}>
+					<span className='moving-row_title'>{entry.title}</span>
+					<span className='moving-row_line'>{entry.line}</span>
+					{entry.headline && <span className='moving-row_headline'>{entry.headline}</span>}
+					{entry.whyYou && <span className='moving-row_why'>{entry.whyYou}</span>}
+					<span className='moving-row_meta'>
+						{entry.eventDate && <time dateTime={entry.eventDate}>{whenLabel(entry.eventDate)}</time>}
+						{entry.tags.map((tag) => (
+							<span
+								key={tag}
+								className='moving-row_tag'>
+								{tag}
+							</span>
+						))}
+					</span>
+				</button>
+				{needsAccount ? (
+					<Link
+						to='/register'
+						className='feed-cta moving-row_action'>
+						{actionLabel}
+					</Link>
+				) : (
+					<button
+						type='button'
+						className={`feed-cta moving-row_action${entry.action === 'read' ? '' : ' feed-cta--primary'}`}
+						onClick={onSelect}>
+						{actionLabel}
+					</button>
+				)}
+			</div>
+		</li>
+	);
+};
+
+// The chosen bill's full card, shown under the list.
+const SelectedBill = ({ billId, onClose }: { billId: string; onClose: () => void }) => {
+	const [bill, setBill] = useState<Bill | null>(null);
+	const [state, setState] = useState<LoadState>('loading');
+	const ref = useRef<HTMLElement | null>(null);
+
+	useEffect(() => {
+		const controller = new AbortController();
+		setState('loading');
+		Requests.getBillById(billId, controller.signal).then((b) => {
+			if (controller.signal.aborted) return;
+			setBill(b);
+			setState(b ? 'ready' : 'error');
+		});
+		ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+		return () => controller.abort();
+	}, [billId]);
+
+	return (
+		<section
+			id='moving-selected-bill'
+			ref={ref}
+			className='moving-selected'
+			aria-live='polite'>
+			<button
+				type='button'
+				className='moving-selected_close'
+				onClick={onClose}>
+				Close ✕
+			</button>
+			{state === 'loading' && <p className='feed-empty'>Loading the bill…</p>}
+			{state === 'error' && <p className='feed-empty'>This bill couldn't be loaded.</p>}
+			{state === 'ready' && bill && (
+				<BillCard
+					key={bill.id}
+					bill={bill}
+				/>
+			)}
+		</section>
+	);
+};
+
+export const WhatsMoving = () => {
+	const { user } = useAuthInfo();
+	const isSignedIn = Boolean(user.username);
+	const [tab, setTab] = useState<WhatsMovingTab>('pertinent');
+	const [entries, setEntries] = useState<WhatsMovingEntry[]>([]);
+	const [nextCursor, setNextCursor] = useState<string | null>(null);
+	const [state, setState] = useState<LoadState>('loading');
+	const [loadingMore, setLoadingMore] = useState(false);
+	const [isSample, setIsSample] = useState(false);
+	const [retryKey, setRetryKey] = useState(0);
+	const [selectedId, setSelectedId] = useState<string | null>(null);
+	const scrollRef = useRef<HTMLDivElement | null>(null);
+	const sentinelRef = useRef<HTMLLIElement | null>(null);
+
+	// First page whenever the tab changes or the reader signs in or out
+	// (signed-in readers get their own ordering).
+	useEffect(() => {
+		const controller = new AbortController();
+		setState('loading');
+		setSelectedId(null);
+		Requests.getWhatsMoving(tab, { asOf: DEV_AS_OF, signal: controller.signal })
+			.then((data) => {
+				setEntries(data.entries);
+				setNextCursor(data.nextCursor ?? null);
+				setIsSample(false);
+				setState('ready');
+				scrollRef.current?.scrollTo({ top: 0 });
+			})
+			.catch((err: unknown) => {
+				if (controller.signal.aborted) return;
+				// Local development shows sample rows when the local backend isn't
+				// running or lacks GET /log. Production shows the error instead.
+				if (import.meta.env.DEV) {
+					setEntries(mockWhatsMoving(tab).entries);
+					setNextCursor(null);
+					setIsSample(true);
+					setState('ready');
+					return;
+				}
+				console.error(err);
+				setState('error');
+			});
+		return () => controller.abort();
+	}, [tab, retryKey, isSignedIn]);
+
+	// Settings → Your topics changes the order: start again from page 1.
+	useEffect(() => {
+		const reload = () => setRetryKey((k) => k + 1);
+		window.addEventListener(TOPICS_SAVED_EVENT, reload);
+		return () => window.removeEventListener(TOPICS_SAVED_EVENT, reload);
+	}, []);
+
+	// Load the next page when the last row scrolls into view inside the list box.
+	useEffect(() => {
+		const sentinel = sentinelRef.current;
+		if (!sentinel || !nextCursor || loadingMore) return;
+		const observer = new IntersectionObserver(
+			([hit]) => {
+				if (!hit.isIntersecting) return;
+				setLoadingMore(true);
+				Requests.getWhatsMoving(tab, { cursor: nextCursor, asOf: DEV_AS_OF })
+					.then((data) => {
+						setEntries((prev) => {
+							const seen = new Set(prev.map((e) => e.billId));
+							return [...prev, ...data.entries.filter((e) => !seen.has(e.billId))];
+						});
+						setNextCursor(data.nextCursor ?? null);
+					})
+					.catch((err) => console.error(err))
+					.finally(() => setLoadingMore(false));
+			},
+			{ root: scrollRef.current, rootMargin: '0px 0px 200px 0px' },
+		);
+		observer.observe(sentinel);
+		return () => observer.disconnect();
+	}, [tab, nextCursor, loadingMore, entries.length]);
+
+	return (
+		<div className='feed-page'>
+			<Header />
+			<BillProvider>
+				<MemberProvider>
+					<main className='feed moving'>
+						<section className='feed-hero'>
+							<h1>Rippling</h1>
+							<p className='feed-hero_lede'>
+								Every bill still alive in Congress, closest to becoming law first, and the one thing you can do about
+								each.
+							</p>
+							<div className='feed-hero_ctas'>
+								{!isSignedIn && (
+									<>
+										<Link
+											to='/register'
+											className='feed-cta feed-cta--primary'>
+											Create account
+										</Link>
+										<Link
+											to='/home'
+											className='feed-cta'>
+											Sign in
+										</Link>
+										{/* Signed-in readers reach Bills from the header nav. */}
+										<Link
+											to='/bills'
+											className='feed-cta feed-cta--plain'>
+											Browse bills →
+										</Link>
+									</>
+								)}
+								<Link
+									to='/feed'
+									className='feed-cta feed-cta--plain'>
+									The Feed →
+								</Link>
+							</div>
+						</section>
+
+						{TABS.length > 1 && (
+							<div
+								className='feed-filters'
+								role='tablist'
+								aria-label="What's Moving">
+								<div className='feed-filters_categories'>
+									{TABS.map(([value, label]) => (
+										<button
+											key={value}
+											type='button'
+											role='tab'
+											aria-selected={tab === value}
+											className={`feed-chip${tab === value ? ' is-active' : ''}`}
+											onClick={() => setTab(value)}>
+											{label}
+										</button>
+									))}
+								</div>
+							</div>
+						)}
+
+						<div className='feed-wire-head'>
+							<span>{tab === 'pertinent' ? 'Closest to becoming law' : 'Getting attention'}</span>
+							<span>
+								{isSample ? 'Sample data (dev only)' : DEV_AS_OF ? `As of ${DEV_AS_OF} (dev only)` : 'Pending bills'}
+							</span>
+						</div>
+
+						{state === 'loading' && <p className='feed-empty'>Loading what's moving…</p>}
+
+						{state === 'error' && (
+							<p className='feed-empty'>
+								This list couldn't be loaded.{' '}
+								<button
+									type='button'
+									className='feed-retry'
+									onClick={() => setRetryKey((k) => k + 1)}>
+									Try again
+								</button>
+							</p>
+						)}
+
+						{state === 'ready' &&
+							(entries.length ? (
+								<div
+									ref={scrollRef}
+									className='moving-scroll'
+									tabIndex={0}
+									aria-label='Pending bills, closest to becoming law first. Scroll for more.'>
+									<ol className='moving-list'>
+										{entries.map((entry, i) => (
+											<EntryRow
+												key={entry.billId}
+												entry={entry}
+												rank={i + 1}
+												isSignedIn={isSignedIn}
+												selected={selectedId === entry.billId}
+												onSelect={() => setSelectedId(selectedId === entry.billId ? null : entry.billId)}
+											/>
+										))}
+										{nextCursor && (
+											<li
+												ref={sentinelRef}
+												className='moving-more'>
+												{loadingMore ? 'Loading more…' : ''}
+											</li>
+										)}
+									</ol>
+								</div>
+							) : (
+								<p className='feed-empty'>
+									No pending bills right now. <Link to='/bills'>Browse all bills</Link>
+								</p>
+							))}
+
+						{selectedId && (
+							<SelectedBill
+								billId={selectedId}
+								onClose={() => setSelectedId(null)}
+							/>
+						)}
+					</main>
+				</MemberProvider>
+			</BillProvider>
+		</div>
+	);
+};

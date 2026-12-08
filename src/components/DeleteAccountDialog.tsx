@@ -61,6 +61,7 @@ export const DeleteAccountDialog = ({ onClose, onDeleted }: { onClose: () => voi
 					<li>every vote you've cast</li>
 					<li>every comment you've posted</li>
 					<li>your messages to representatives</li>
+					<li>your topics and the bills you follow</li>
 				</ul>
 				<p className='delete-account-warning'>This can't be undone.</p>
 
