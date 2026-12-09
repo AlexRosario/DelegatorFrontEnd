@@ -319,10 +319,10 @@ export type WhatsMovingEntry = {
 	billId: string;
 	title: string;
 	headline: string | null; // aiSummary.headline
-	// Pertinent only: how close the bill is to becoming law.
-	tier?: 'toPresident' | 'vetoed' | 'passedBoth' | 'passedOneChamber' | 'reported' | 'introduced';
-	// pending = no movement this week; active/update are Trending (v1) types.
-	type: 'pending' | 'advanced' | 'rollcall' | 'yourRep' | 'active' | 'update' | 'mentioned';
+	// How close the bill is to becoming law. On Trending, null = not pending (became law, failed, older Congress).
+	tier?: null | 'toPresident' | 'vetoed' | 'passedBoth' | 'passedOneChamber' | 'reported' | 'introduced';
+	// pending = no movement this week; mostViewed = Trending (congress.gov most-viewed list).
+	type: 'pending' | 'advanced' | 'rollcall' | 'yourRep' | 'mostViewed';
 	line: string; // "H.R. 2913 is waiting on a Senate vote. It passed the House on Jun 4."
 	whyYou: string | null; // signed-in only: "Your representative voted Yes."
 	tags: string[];
@@ -331,12 +331,16 @@ export type WhatsMovingEntry = {
 	followed?: boolean; // the signed-in reader follows this bill
 	eventDate: string | null; // YYYY-MM-DD the line refers to
 	score?: number; // Trending only
+	rank?: number; // Trending: position on the source's list (1 = most viewed). Can skip numbers: bills we don't have aren't shown.
 };
+// Where a Trending list comes from; shown as a credit above the list.
+export type AttentionSource = { name: string; url: string; observedOn: string | null }; // null = no list saved yet
 export type WhatsMovingResponse = {
 	tab: WhatsMovingTab;
 	generatedAt: string;
 	entries: WhatsMovingEntry[];
 	nextCursor?: string | null; // null or absent = no more pages
+	source?: AttentionSource; // Trending only
 };
 
 // A congress.gov policy area a reader can follow on What's Moving.

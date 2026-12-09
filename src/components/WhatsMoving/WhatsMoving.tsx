@@ -6,7 +6,7 @@ import { BillProvider } from '../../providers/BillProvider';
 import { MemberProvider } from '../../providers/MemberProvider';
 import { Requests } from '../../api';
 import BillCard from '../BillComponents/BillCard';
-import type { Bill, WhatsMovingEntry, WhatsMovingTab } from '../../types';
+import type { AttentionSource, Bill, WhatsMovingEntry, WhatsMovingTab } from '../../types';
 import { mockWhatsMoving } from './mockWhatsMoving';
 import { TOPICS_SAVED_EVENT } from '../TopicsDialog';
 
@@ -20,9 +20,13 @@ import { TOPICS_SAVED_EVENT } from '../TopicsDialog';
  * Spec: "Bill Log Spec" doc, section "Closest to becoming law (v2)".
  */
 
-// Trending is hidden until it has real attention signals (congress.gov most-viewed,
-// news, public discourse); see "Attention sources" in the spec. Add it back here.
-const TABS: [WhatsMovingTab, string][] = [['pertinent', 'Most pertinent']];
+// Trending: one national ranking by attention, the same for everyone. Step 1 is
+// congress.gov's most-viewed list; news and public discourse come later
+// (spec: "Attention sources").
+const TABS: [WhatsMovingTab, string][] = [
+	['pertinent', 'Most pertinent'],
+	['trending', 'Trending'],
+];
 
 const ACTION_LABELS: Record<WhatsMovingEntry['action'], string> = {
 	vote: 'Vote',
@@ -180,6 +184,7 @@ export const WhatsMoving = () => {
 	const [state, setState] = useState<LoadState>('loading');
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [isSample, setIsSample] = useState(false);
+	const [source, setSource] = useState<AttentionSource | null>(null); // Trending credit
 	const [retryKey, setRetryKey] = useState(0);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -195,6 +200,7 @@ export const WhatsMoving = () => {
 			.then((data) => {
 				setEntries(data.entries);
 				setNextCursor(data.nextCursor ?? null);
+				setSource(data.source ?? null);
 				setIsSample(false);
 				setState('ready');
 				scrollRef.current?.scrollTo({ top: 0 });
@@ -204,7 +210,9 @@ export const WhatsMoving = () => {
 				// Local development shows sample rows when the local backend isn't
 				// running or lacks GET /log. Production shows the error instead.
 				if (import.meta.env.DEV) {
-					setEntries(mockWhatsMoving(tab).entries);
+					const mock = mockWhatsMoving(tab);
+					setEntries(mock.entries);
+					setSource(mock.source ?? null);
 					setNextCursor(null);
 					setIsSample(true);
 					setState('ready');
@@ -313,7 +321,24 @@ export const WhatsMoving = () => {
 						<div className='feed-wire-head'>
 							<span>{tab === 'pertinent' ? 'Closest to becoming law' : 'Getting attention'}</span>
 							<span>
-								{isSample ? 'Sample data (dev only)' : DEV_AS_OF ? `As of ${DEV_AS_OF} (dev only)` : 'Pending bills'}
+								{isSample
+									? 'Sample data (dev only)'
+									: DEV_AS_OF
+										? `As of ${DEV_AS_OF} (dev only)`
+										: tab === 'trending'
+											? source?.observedOn && (
+													<>
+														Most viewed on{' '}
+														<a
+															href={source.url}
+															target='_blank'
+															rel='noopener noreferrer'>
+															{source.name}
+														</a>
+														, {shortDate.format(localDay(source.observedOn))}
+													</>
+												)
+											: 'Pending bills'}
 							</span>
 						</div>
 
@@ -337,13 +362,17 @@ export const WhatsMoving = () => {
 									ref={scrollRef}
 									className='moving-scroll'
 									tabIndex={0}
-									aria-label='Pending bills, closest to becoming law first. Scroll for more.'>
+									aria-label={
+										tab === 'trending'
+											? 'Bills getting the most attention this week.'
+											: 'Pending bills, closest to becoming law first. Scroll for more.'
+									}>
 									<ol className='moving-list'>
 										{entries.map((entry, i) => (
 											<EntryRow
 												key={entry.billId}
 												entry={entry}
-												rank={i + 1}
+												rank={entry.rank ?? i + 1}
 												isSignedIn={isSignedIn}
 												selected={selectedId === entry.billId}
 												onSelect={() => setSelectedId(selectedId === entry.billId ? null : entry.billId)}
@@ -358,6 +387,10 @@ export const WhatsMoving = () => {
 										)}
 									</ol>
 								</div>
+							) : tab === 'trending' ? (
+								<p className='feed-empty'>
+									Trending updates daily from Congress.gov's most-viewed bills. Check back tomorrow.
+								</p>
 							) : (
 								<p className='feed-empty'>
 									No pending bills right now. <Link to='/bills'>Browse all bills</Link>

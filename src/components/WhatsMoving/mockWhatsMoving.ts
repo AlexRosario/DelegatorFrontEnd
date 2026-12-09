@@ -1,4 +1,4 @@
-import type { WhatsMovingResponse, WhatsMovingTab } from '../../types';
+import type { WhatsMovingEntry, WhatsMovingResponse, WhatsMovingTab } from '../../types';
 
 /*
  * Sample What's Moving data, shown only in local development while the
@@ -15,13 +15,33 @@ const introduced = Array.from({ length: 12 }, (_, i) => ({
 	billId: `119-hr-${7000 + i}`,
 	title: `Sample Introduced Bill ${i + 1}`,
 	headline: null,
-	type: 'update' as const,
+	type: 'pending' as const,
 	line: `H.R. ${7000 + i} is in the House Committee on Ways and Means.`,
 	whyYou: null,
 	tags: ['Introduced'],
 	action: 'vote' as const,
 	eventDate: daysAgo(10 + i),
 	score: 0,
+}));
+
+// Trending: congress.gov's 10 most-viewed bills, in the source's order.
+const trending = [
+	['119-hr-2347', 'Bipartisan American Affordability and Jobs Act of 2026', 'message', 'passedOneChamber'],
+	['119-s-88', 'Safer Streets Act', 'vote', 'reported'],
+	['119-hr-1189', 'National Plan for Epilepsy Act', 'read', undefined],
+	['119-hr-4382', "America's Olympic and Paralympic Games Act", 'vote', 'introduced'],
+].map(([billId, title, action, tier], i) => ({
+	billId: billId as string,
+	title: title as string,
+	headline: null,
+	tier: tier as WhatsMovingEntry['tier'],
+	type: 'mostViewed' as const,
+	line: `#${i + 1} most viewed on Congress.gov this week.`,
+	whyYou: null,
+	tags: [],
+	action: action as WhatsMovingEntry['action'],
+	eventDate: null,
+	rank: i + 1,
 }));
 
 export const mockWhatsMoving = (tab: WhatsMovingTab): WhatsMovingResponse => ({
@@ -69,18 +89,9 @@ export const mockWhatsMoving = (tab: WhatsMovingTab): WhatsMovingResponse => ({
 					},
 					...introduced,
 				]
-			: [
-					{
-						billId: '119-hr-4382',
-						title: "America's Olympic and Paralympic Games Act",
-						headline: 'Sets federal support for hosting the 2028 Games.',
-						type: 'active',
-						line: '42 Delegator members weighed in on H.R. 4382 this week.',
-						whyYou: null,
-						tags: ['Active on Delegator'],
-						action: 'vote',
-						eventDate: daysAgo(1),
-						score: 30,
-					},
-				],
+			: trending,
+	source:
+		tab === 'trending'
+			? { name: 'Congress.gov', url: 'https://www.congress.gov/most-viewed-bills', observedOn: daysAgo(0) }
+			: undefined,
 });
