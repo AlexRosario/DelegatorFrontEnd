@@ -1,69 +1,71 @@
-# React + TypeScript + Vite
+# Delegator — frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Delegator helps people follow what Congress is doing and make their voice heard. Users can browse federal bills, see who represents them, vote yes or no on bills, follow bills and topics, and contact their members of Congress.
 
-Currently, two official plugins are available:
+Live at **[delegatorus.org](https://delegatorus.org)**. The API lives in the companion repo, **DelegatorBackend**.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Features
 
-## Expanding the ESLint configuration
+- **What's Moving** (`/`) — bills that are advancing, trending on congress.gov, or new in the hopper
+- **Bills** (`/bills`) — a filterable, swipeable bill feed with AI summaries, status, roll-call results and constituent vote totals
+- **Reps** — your House member and senators, past reps for your district, voting records and top donors
+- **The Wire** (`/feed`) — posts from members of Congress and curated sources
+- **Accounts** — sign-up with address-based district matching, email verification, bot check, and account deletion
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Tech stack
 
-```js
-export default tseslint.config([
-	globalIgnores(['dist']),
-	{
-		files: ['**/*.{ts,tsx}'],
-		extends: [
-			// Other configs...
+React 19 · TypeScript · Vite 7 · React Router 7 · MUI 7 · SCSS · zod
 
-			// Remove tseslint.configs.recommended and replace with this
-			...tseslint.configs.recommendedTypeChecked,
-			// Alternatively, use this for stricter rules
-			...tseslint.configs.strictTypeChecked,
-			// Optionally, add this for stylistic rules
-			...tseslint.configs.stylisticTypeChecked,
+## Getting started
 
-			// Other configs...
-		],
-		languageOptions: {
-			parserOptions: {
-				project: ['./tsconfig.node.json', './tsconfig.app.json'],
-				tsconfigRootDir: import.meta.dirname,
-			},
-			// other options...
-		},
-	},
-]);
+Requirements: Node 22+ and a running DelegatorBackend (default `http://localhost:8080`).
+
+```bash
+npm install
+cp .env.example .env   # fill in values; all are optional for local dev
+npm run dev            # http://localhost:5173
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+### Environment variables
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x';
-import reactDom from 'eslint-plugin-react-dom';
+| Variable | Purpose |
+|---|---|
+| `VITE_API_URL` | Backend base URL. Defaults to `http://localhost:8080` |
+| `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key for the sign-up bot check. Leave empty to turn it off locally |
+| `VITE_GOOGLE_API_KEY`, `VITE_API_KEY` | Third-party keys used by the client |
 
-export default tseslint.config([
-	globalIgnores(['dist']),
-	{
-		files: ['**/*.{ts,tsx}'],
-		extends: [
-			// Other configs...
-			// Enable lint rules for React
-			reactX.configs['recommended-typescript'],
-			// Enable lint rules for React DOM
-			reactDom.configs.recommended,
-		],
-		languageOptions: {
-			parserOptions: {
-				project: ['./tsconfig.node.json', './tsconfig.app.json'],
-				tsconfigRootDir: import.meta.dirname,
-			},
-			// other options...
-		},
-	},
-]);
+Vite includes every `VITE_` variable in the public JavaScript bundle, so never put a secret in one.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server with hot reload |
+| `npm run build` | Type-check and build to `dist/` |
+| `npm run preview` | Serve the production build locally |
+| `npm run lint` | Run ESLint |
+
+## Project structure
+
 ```
+src/
+  main.tsx            routes and top-level providers
+  App.tsx             bills / reps screen
+  api.tsx             every backend call (the Requests object)
+  config.ts           API base URL
+  providers/          Auth, Bill, Member, Screen contexts
+  components/         UI, grouped by feature (Bill, Rep, Feed, WhatsMoving, SideBar)
+  auth-components/    sign-in, register, Turnstile
+  hooks/  utils/  constants/  types.ts
+  styles/             SCSS partials (_tokens.scss holds design tokens)
+  content/            privacy policy and terms (Markdown)
+docs/                 privacy plan, progress page
+```
+
+## Privacy
+
+Votes and messages count as political opinions, so the app treats them as sensitive data. The browser stores only a user's id, username and email-verified flag, plus public rep lists. Addresses, districts and vote history never go into browser storage. The session is an httpOnly cookie set by the backend. See [`docs/privacy-plan.md`](docs/privacy-plan.md).
+
+## Deployment
+
+Each push to `main` triggers GitHub Actions (`.github/workflows/deploy.yml`). The workflow builds the app with `VITE_API_URL=https://api.delegatorus.org` and deploys `dist/` to a Cloudflare Worker (`wrangler.jsonc`) serving delegatorus.org. **Every push to `main` goes live.**
