@@ -331,16 +331,27 @@ export type WhatsMovingEntry = {
 	followed?: boolean; // the signed-in reader follows this bill
 	eventDate: string | null; // YYYY-MM-DD the line refers to
 	score?: number; // Trending only
-	rank?: number; // Trending: position on the source's list (1 = most viewed). Can skip numbers: bills we don't have aren't shown.
+	rank?: number; // Trending: position in the list (1 = most attention)
+	// Trending only: what put the bill on the list (only signals that counted).
+	signals?: { mostViewedRank?: number; reports?: number; outlets?: number };
+	coverage?: TrendingCoverage[]; // Trending only: links to where it's discussed, newest first
+	companions?: string[]; // Trending only: other bills grouped into this row (e.g. the Senate version)
 };
-// Where a Trending list comes from; shown as a credit above the list.
-export type AttentionSource = { name: string; url: string; observedOn: string | null }; // null = no list saved yet
+// A link to where a Trending bill is discussed. Never a quote or headline (spec: "links only").
+export type TrendingCoverage = {
+	kind: 'report' | 'news'; // report = GDELT's AI-written TV/C-SPAN analysis (a PDF)
+	outlet: string; // "Politico", "GDELT TV analysis: CNN"
+	url: string;
+	date: string; // YYYY-MM-DD
+};
+// A source Trending draws on; credited above the list. stale = no successful fetch in 3 days.
+export type AttentionSource = { name: string; url: string; lastSuccessOn: string | null; stale: boolean };
 export type WhatsMovingResponse = {
 	tab: WhatsMovingTab;
 	generatedAt: string;
 	entries: WhatsMovingEntry[];
 	nextCursor?: string | null; // null or absent = no more pages
-	source?: AttentionSource; // Trending only
+	sources?: AttentionSource[]; // Trending only
 };
 
 // A congress.gov policy area a reader can follow on What's Moving.

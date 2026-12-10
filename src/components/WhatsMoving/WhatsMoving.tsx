@@ -129,7 +129,53 @@ const EntryRow = ({
 					</button>
 				)}
 			</div>
+			{entry.coverage && entry.coverage.length > 0 && (
+				<details className='moving-row_coverage'>
+					<summary>Where it's being discussed ({entry.coverage.length})</summary>
+					<ul>
+						{entry.coverage.map((c) => (
+							<li key={c.url}>
+								<a
+									href={c.url}
+									target='_blank'
+									rel='noopener noreferrer'>
+									{c.outlet}
+								</a>{' '}
+								· <time dateTime={c.date}>{shortDate.format(localDay(c.date))}</time>
+							</li>
+						))}
+					</ul>
+				</details>
+			)}
 		</li>
+	);
+};
+
+// Credit under the Trending list: every source it draws on, linked. GDELT's terms require the credit and link.
+const SourcesCredit = ({ sources }: { sources: AttentionSource[] }) => {
+	const allStale = sources.length > 0 && sources.every((s) => s.stale);
+	const lastGood = sources
+		.map((s) => s.lastSuccessOn)
+		.filter((d): d is string => Boolean(d))
+		.sort()
+		.pop();
+	return (
+		<p className='moving-sources'>
+			Ranked from{' '}
+			{sources.map((s, i) => (
+				<span key={s.name}>
+					{i > 0 && (i === sources.length - 1 ? ' and ' : ', ')}
+					<a
+						href={s.url}
+						target='_blank'
+						rel='noopener noreferrer'>
+						{s.name}
+					</a>
+				</span>
+			))}
+			. Same list for everyone.
+			{allStale && lastGood && ` Not updated since ${shortDate.format(localDay(lastGood))}.`}
+		</p>
 	);
 };
 
@@ -184,7 +230,7 @@ export const WhatsMoving = () => {
 	const [state, setState] = useState<LoadState>('loading');
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [isSample, setIsSample] = useState(false);
-	const [source, setSource] = useState<AttentionSource | null>(null); // Trending credit
+	const [sources, setSources] = useState<AttentionSource[]>([]); // Trending credit
 	const [retryKey, setRetryKey] = useState(0);
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -200,7 +246,7 @@ export const WhatsMoving = () => {
 			.then((data) => {
 				setEntries(data.entries);
 				setNextCursor(data.nextCursor ?? null);
-				setSource(data.source ?? null);
+				setSources(data.sources ?? []);
 				setIsSample(false);
 				setState('ready');
 				scrollRef.current?.scrollTo({ top: 0 });
@@ -212,7 +258,7 @@ export const WhatsMoving = () => {
 				if (import.meta.env.DEV) {
 					const mock = mockWhatsMoving(tab);
 					setEntries(mock.entries);
-					setSource(mock.source ?? null);
+					setSources(mock.sources ?? []);
 					setNextCursor(null);
 					setIsSample(true);
 					setState('ready');
@@ -326,18 +372,7 @@ export const WhatsMoving = () => {
 									: DEV_AS_OF
 										? `As of ${DEV_AS_OF} (dev only)`
 										: tab === 'trending'
-											? source?.observedOn && (
-													<>
-														Most viewed on{' '}
-														<a
-															href={source.url}
-															target='_blank'
-															rel='noopener noreferrer'>
-															{source.name}
-														</a>
-														, {shortDate.format(localDay(source.observedOn))}
-													</>
-												)
+											? 'This week'
 											: 'Pending bills'}
 							</span>
 						</div>
@@ -389,13 +424,16 @@ export const WhatsMoving = () => {
 								</div>
 							) : tab === 'trending' ? (
 								<p className='feed-empty'>
-									Trending updates daily from Congress.gov's most-viewed bills. Check back tomorrow.
+									Trending updates daily from Congress.gov, TV and C-SPAN coverage, and news outlets. Check back
+									tomorrow.
 								</p>
 							) : (
 								<p className='feed-empty'>
 									No pending bills right now. <Link to='/bills'>Browse all bills</Link>
 								</p>
 							))}
+
+						{tab === 'trending' && state === 'ready' && sources.length > 0 && <SourcesCredit sources={sources} />}
 
 						{selectedId && (
 							<SelectedBill

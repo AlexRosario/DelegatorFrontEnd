@@ -28,22 +28,22 @@ npm run dev            # http://localhost:5173
 
 ### Environment variables
 
-| Variable | Purpose |
-|---|---|
-| `VITE_API_URL` | Backend base URL. Defaults to `http://localhost:8080` |
-| `VITE_TURNSTILE_SITE_KEY` | Cloudflare Turnstile site key for the sign-up bot check. Leave empty to turn it off locally |
-| `VITE_GOOGLE_API_KEY`, `VITE_API_KEY` | Third-party keys used by the client |
+| Variable                              | Purpose                                                                                     |
+| ------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `VITE_API_URL`                        | Backend base URL. Defaults to `http://localhost:8080`                                       |
+| `VITE_TURNSTILE_SITE_KEY`             | Cloudflare Turnstile site key for the sign-up bot check. Leave empty to turn it off locally |
+| `VITE_GOOGLE_API_KEY`, `VITE_API_KEY` | Third-party keys used by the client                                                         |
 
 Vite includes every `VITE_` variable in the public JavaScript bundle, so never put a secret in one.
 
 ## Scripts
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the dev server with hot reload |
-| `npm run build` | Type-check and build to `dist/` |
-| `npm run preview` | Serve the production build locally |
-| `npm run lint` | Run ESLint |
+| Command           | What it does                         |
+| ----------------- | ------------------------------------ |
+| `npm run dev`     | Start the dev server with hot reload |
+| `npm run build`   | Type-check and build to `dist/`      |
+| `npm run preview` | Serve the production build locally   |
+| `npm run lint`    | Run ESLint                           |
 
 ## Project structure
 

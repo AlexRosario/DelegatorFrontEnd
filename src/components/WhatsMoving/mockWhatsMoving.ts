@@ -40,8 +40,20 @@ const trending = [
 	whyYou: null,
 	tags: [],
 	action: action as WhatsMovingEntry['action'],
-	eventDate: null,
+	eventDate: daysAgo(i),
 	rank: i + 1,
+	coverage:
+		i === 0
+			? [
+					{ kind: 'news' as const, outlet: 'Politico', url: 'https://www.politico.com/', date: daysAgo(0) },
+					{
+						kind: 'report' as const,
+						outlet: 'GDELT TV analysis: CNN',
+						url: 'https://www.gdeltproject.org/',
+						date: daysAgo(1),
+					},
+				]
+			: [],
 }));
 
 export const mockWhatsMoving = (tab: WhatsMovingTab): WhatsMovingResponse => ({
@@ -90,8 +102,17 @@ export const mockWhatsMoving = (tab: WhatsMovingTab): WhatsMovingResponse => ({
 					...introduced,
 				]
 			: trending,
-	source:
+	sources:
 		tab === 'trending'
-			? { name: 'Congress.gov', url: 'https://www.congress.gov/most-viewed-bills', observedOn: daysAgo(0) }
+			? [
+					{
+						name: 'Congress.gov',
+						url: 'https://www.congress.gov/most-viewed-bills',
+						lastSuccessOn: daysAgo(0),
+						stale: false,
+					},
+					{ name: 'GDELT Project', url: 'https://www.gdeltproject.org/', lastSuccessOn: daysAgo(0), stale: false },
+					{ name: 'Politico', url: 'https://www.politico.com/', lastSuccessOn: daysAgo(0), stale: false },
+				]
 			: undefined,
 });

@@ -190,3 +190,45 @@ $moving-serif: Georgia, 'Times New Roman', serif;
 		grid-column: 2;
 	}
 }
+
+// Trending: links to where a bill is being discussed (outlet and date only, never quotes).
+.moving-row_coverage {
+	margin: -0.5rem 0 1rem 3.5rem;
+	font-size: 0.85rem;
+	color: $moving-muted;
+
+	// Phones: the rank column is narrower.
+	@media (max-width: 600px) {
+		margin-left: 2.75rem;
+	}
+
+	summary {
+		cursor: pointer;
+		font-weight: 600;
+	}
+
+	ul {
+		margin: 0.5rem 0 0;
+		padding-left: 1.1rem;
+	}
+
+	li {
+		margin: 0.2rem 0;
+	}
+
+	a {
+		color: $moving-ink;
+	}
+}
+
+// Trending: credit for every source the list draws on.
+.moving-sources {
+	margin: 0.75rem 0 0;
+	font-size: 0.8rem;
+	color: $moving-muted;
+
+	a {
+		color: inherit;
+		text-decoration: underline;
+	}
+}
