@@ -51,10 +51,6 @@
 	opacity: 1;
 }
 
-.search-subject {
-	width: 100%;
-}
-
 .bill-discover {
 	display: flex;
 	flex-direction: column;
@@ -66,11 +62,14 @@
 }
 
 .search-options {
+	// Its own layer above the bill cards and carousel arrows (z-index 100), so an open
+	// dropdown isn't drawn under them. Below the sticky arrow (1200) and modals (2000).
+	position: relative;
+	z-index: 150;
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;
 	align-items: start;
-	top: 10%;
 	margin: 20px 0;
 	width: 100%;
 }
@@ -118,105 +117,6 @@
 	color: #fff;
 }
 
-.bill-number {
-	display: flex;
-	flex-direction: row;
-	align-items: center;
-	justify-content: space-between;
-	width: 100%;
-	max-width: 300px;
-}
-
-/* Bill-number search controls, themed to match the pills. */
-.bill-type-selector select,
-.bill-type-selector input {
-	box-sizing: border-box;
-	border-radius: 400px;
-	border: 1px solid rgba($lightblue, 0.45);
-	background-color: var(--surface-alt);
-	color: var(--lightblue);
-	font-size: 0.85rem;
-	text-align: center;
-}
-
-.bill-type-selector select {
-	width: 100%;
-}
-
-.bill-type-selector input {
-	width: 200px;
-}
-
-.bill-type-selector input:focus,
-.bill-type-selector select:focus,
-.select-wrapper select:focus {
-	outline: 2px solid var(--lightblue);
-	border-color: transparent;
-}
-
-.select-wrapper {
-	position: relative;
-	display: inline-block;
-	width: 170px; // fits "Newest introduced" and "All Bills (19447)"
-}
-
-.select-wrapper select {
-	appearance: none;
-	width: 100%;
-	padding: 8px 32px 8px 12px;
-	border-radius: 400px;
-	text-align: center;
-	border: 1px solid rgba($lightblue, 0.45);
-	background-color: var(--surface-alt);
-	color: var(--lightblue);
-	font-weight: 600;
-	cursor: pointer;
-	font-size: 12px;
-}
-
-.caret-select {
-	position: absolute;
-	right: 12px;
-	top: 50%;
-	transform: translateY(-50%) translate(-60%);
-	pointer-events: none;
-	color: var(--lightblue);
-}
-
-.subject-fields {
-	display: flex;
-	justify-content: space-around;
-	align-items: center;
-	margin: 20px auto;
-}
-
-.subject-fields input {
-	display: flex;
-	flex-direction: row;
-	margin: 0 20px;
-}
-
-.legislative-term {
-	display: flex;
-	flex-direction: row;
-	align-items: top;
-	margin-top: 20px;
-}
-
-.legislative-term #leg-term {
-	display: flex;
-	flex-direction: column;
-	align-items: center;
-}
-
-.legislative-term #leg-term input {
-	width: 100%;
-}
-
-.legislative-term #leg-term a {
-	font-size: 6px;
-}
-
 .bill-feed {
 	display: flex;
 	flex-direction: column;
@@ -242,20 +142,60 @@
 	opacity: 0.75;
 }
 
-
 /* Hopper dropdowns (PillSelect): the list opens directly under its pill. */
 .pill-select {
 	position: relative;
 	display: inline-block;
-	width: 170px;
+	min-width: 170px;
 }
 
-.pill-select--compact {
-	width: 90px;
+// As wide as the chosen label plus even room on each side (Bill Number's "hr", My Bills' policy areas).
+.pill-select--fit {
+	min-width: 0;
+
+	.pill-select_button {
+		padding: 1px 20px;
+	}
 }
 
-.pill-select--wide {
-	width: min(340px, 100%);
+// A text box that matches .pill-select_button, for the Bill Number and My Bills rows.
+.pill-input {
+	box-sizing: border-box;
+	field-sizing: content; // as wide as the placeholder or what's typed
+	max-width: 100%;
+	margin: 0;
+	padding: 1px 20px; // same side room as .pill-select--fit
+	border: 1px solid rgba($lightblue, 0.45);
+	border-radius: 400px;
+	background-color: var(--surface-alt);
+	color: var(--lightblue);
+	font: inherit;
+	font-size: 12px;
+	font-weight: 600;
+	text-align: center;
+
+	&::placeholder {
+		color: var(--lightblue);
+		opacity: 0.8;
+	}
+
+	&:hover,
+	&:focus {
+		border-color: var(--lightblue);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--lightblue);
+		border-color: transparent;
+	}
+}
+
+// A small link under a filter row (My Bills: the list of legislative terms).
+.search-options_help {
+	align-self: center;
+	margin-top: 6px;
+	font-size: 11px;
+	color: var(--ink-muted);
 }
 
 .pill-select_button {
@@ -265,7 +205,7 @@
 	gap: 8px;
 	width: 100%;
 	margin: 0;
-	padding: 8px 12px;
+	padding: 1px 0;
 	border: 1px solid rgba($lightblue, 0.45);
 	border-radius: 400px;
 	box-shadow: none;
@@ -348,5 +288,39 @@
 			color: var(--text);
 			opacity: 0.6;
 		}
+	}
+}
+
+/* Pending Actions: what's left for each bill, above its card. */
+.pending-actions {
+	width: 100%;
+
+	.bill-collection {
+		align-items: center;
+		gap: 1.5rem;
+	}
+}
+
+.pending-actions_note {
+	margin: 1rem auto;
+	max-width: 40rem;
+	text-align: center;
+	color: var(--ink-muted);
+}
+
+// Pending Actions: the vote buttons or message button still needed on a card.
+.needs-action {
+	border-radius: 400px;
+	box-shadow: 0 0 0 2px var(--red);
+	animation: needs-action-pulse 2s ease-in-out infinite;
+
+	@media (prefers-reduced-motion: reduce) {
+		animation: none;
+	}
+}
+
+@keyframes needs-action-pulse {
+	50% {
+		box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 35%, transparent);
 	}
 }

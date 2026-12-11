@@ -63,8 +63,6 @@ export const BillDiscover = () => {
 		if (billNumberNotBlank && searchedBill === null) {
 			return <h2>No Bill found</h2>;
 		}
-
-		return <h2>Search for bill by number</h2>;
 	};
 
 	useEffect(() => {
@@ -96,31 +94,28 @@ export const BillDiscover = () => {
 			<div className='search-options'>
 				<div className='selectors'>
 					{searchType === 'bill-number' && (
-						<div className='bill-number'>
-							<div className='bill-type-selector'>
-								<PillSelect
-									label='Bill type'
-									className='pill-select--compact'
-									value={billType}
-									options={billTypeArray.map((type) => ({ value: type, label: type }))}
-									onChange={setBillType}
-								/>
-							</div>
-							<div className='bill-type-selector'>
-								<input
-									type='text'
-									placeholder='Search for bills by number'
-									onChange={(e) => {
-										if (e.target.value === '') {
-											setSearchedBill(null);
-										}
-										return setBillNumber(e.target.value);
-									}}
-								/>
-							</div>
-						</div>
-					)}{' '}
-					{/* Custom dropdowns: their lists always open directly under the pill. */}
+						<>
+							<PillSelect
+								label='Bill type'
+								className='pill-select--fit'
+								value={billType}
+								options={billTypeArray.map((type) => ({ value: type, label: type }))}
+								onChange={setBillType}
+							/>
+							<input
+								type='text'
+								className='pill-input'
+								aria-label='Bill number'
+								placeholder='Search for bills by number'
+								onChange={(e) => {
+									if (e.target.value === '') {
+										setSearchedBill(null);
+									}
+									return setBillNumber(e.target.value);
+								}}
+							/>
+						</>
+					)}
 					{searchType == 'hopper' && (
 						<PillSelect
 							label='Filter bills'

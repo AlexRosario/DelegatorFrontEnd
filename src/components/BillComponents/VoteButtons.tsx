@@ -32,7 +32,7 @@ type Meta = {
 	no_vote: Element | null;
 };
 
-export const VoteButtons = ({ bill }: { bill: Bill }) => {
+export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight?: boolean }) => {
 	const { user } = useAuthInfo();
 	const { houseReps, senators } = useDisplayMember();
 	const { id } = user;
@@ -214,8 +214,10 @@ export const VoteButtons = ({ bill }: { bill: Bill }) => {
 
 	return (
 		<div className='vote-container'>
-			{activeBillTab === 'discover-bills' && (
-				<div className='vote-buttons'>
+			{activeBillTab !== 'voted-bills' && (
+				<div
+					className={`vote-buttons${highlight ? ' needs-action' : ''}`}
+					title={highlight ? 'Still to do: vote on this bill' : undefined}>
 					<VoteButton
 						onClick={() => handleVote('Yes')}
 						voteValue='Yes'

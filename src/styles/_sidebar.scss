@@ -1,0 +1,129 @@
+@use 'tokens' as *;
+
+/* ---- Sidebar (SideBarComponents/SideBar.tsx) ----
+   A column of destinations on desktop; under 728px it becomes the bottom tab bar. */
+
+aside.side-bar {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	color: var(--text);
+	font-size: 12px;
+	height: 100vh;
+	max-width: 150px;
+	min-width: 150px;
+	padding-top: 20%;
+	margin-left: 50px;
+	align-self: flex-start;
+	z-index: 1000;
+	box-shadow: 0 2px 8px #00000026;
+	border-radius: 15px;
+	background-color: var(--bg);
+	flex-shrink: 0;
+}
+
+aside.side-bar.scrolled {
+	height: 100%;
+	padding-bottom: 80%;
+	box-shadow: none;
+	border-right: 1px solid var(--hairline);
+	border-radius: 0;
+	z-index: 10;
+}
+
+aside.side-bar ul {
+	text-align: center;
+	padding: 0;
+	max-width: 100%;
+	width: 100%;
+}
+
+aside.side-bar ul.scrolled {
+	position: fixed;
+	top: 200px;
+	max-width: 150px;
+}
+
+aside.side-bar li {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	font-weight: 800;
+	gap: 20px;
+	padding: 10px;
+	cursor: pointer;
+}
+
+/* First item of a second group (e.g. Past Reps): a rule separates the groups. */
+aside.side-bar li.group-start {
+	margin-top: 12px;
+	border-top: 1px solid var(--hairline);
+}
+
+aside.side-bar li.active {
+	background-color: var(--darkblue);
+	color: rgba(255, 255, 255, 0.87);
+
+	box-shadow: inset 0 2px 5px #37363a;
+	cursor: pointer;
+}
+
+/* Phones: a fixed bottom tab bar. The page's own bottom padding for it is in _responsive.scss (.main-body). */
+@media (width < 728px) {
+	aside.side-bar,
+	aside.side-bar.scrolled {
+		position: fixed;
+		bottom: 0;
+		left: 0;
+		right: 0;
+		height: 60px;
+		flex-direction: row;
+		align-items: stretch;
+		max-width: none;
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border-radius: 15px 15px 0 0;
+		border-right: none;
+		box-shadow: 0 -2px 8px #00000026;
+		z-index: 1500;
+	}
+	aside.side-bar ul,
+	aside.side-bar ul.scrolled {
+		position: static;
+		display: flex;
+		flex-direction: row;
+		justify-content: space-around;
+		align-items: center;
+		width: 100%;
+		margin: 0;
+	}
+	aside.side-bar ul.scrolled {
+		min-width: 100%;
+	}
+	/* Each item shares the bar evenly: icon stacked over a small label. */
+	aside.side-bar li {
+		flex: 1;
+		flex-direction: column;
+		justify-content: center;
+		gap: 3px;
+		width: auto;
+		height: 100%;
+		padding: 0;
+		font-size: 0.62rem;
+	}
+	/* Chamber filters move out of the bottom bar into pills on the reps page,
+	   so the bar keeps only destinations/toggles — and needs no group rule. */
+	aside.side-bar li.chamber-filter {
+		display: none;
+	}
+	aside.side-bar li.group-start {
+		margin-top: 0;
+		border-top: none;
+	}
+	/* The active pill replaces the desktop inset shadow (heavy at this size). */
+	aside.side-bar li.active {
+		box-shadow: none;
+		border-radius: 8px;
+	}
+}

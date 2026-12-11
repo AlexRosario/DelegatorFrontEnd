@@ -1,5 +1,5 @@
 import {
-	faHashtag,
+	faMagnifyingGlass,
 	faLandmarkDome,
 	faCheckToSlot,
 	faUsers,
@@ -7,6 +7,7 @@ import {
 	faHouseFlag,
 	faClockRotateLeft,
 	faMapLocationDot,
+	faListCheck,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { useScreenInfo } from '../../providers/ScreenProvider';
@@ -38,7 +39,7 @@ export const SideBar = ({ scrolled }: { scrolled: boolean }) => {
 		},
 		{
 			label: 'Bill Number',
-			icon: faHashtag,
+			icon: faMagnifyingGlass,
 			active: activeBillTab === 'discover-bills' && searchType === 'bill-number',
 			select: () => {
 				setActiveBillTab('discover-bills');
@@ -50,6 +51,12 @@ export const SideBar = ({ scrolled }: { scrolled: boolean }) => {
 			icon: faCheckToSlot,
 			active: activeBillTab === 'voted-bills',
 			select: () => setActiveBillTab('voted-bills'),
+		},
+		{
+			label: 'Pending Actions',
+			icon: faListCheck,
+			active: activeBillTab === 'pending-actions',
+			select: () => setActiveBillTab('pending-actions'),
 		},
 	];
 
@@ -66,8 +73,20 @@ export const SideBar = ({ scrolled }: { scrolled: boolean }) => {
 	});
 	const repItems = [
 		{ label: 'All Reps', chamberFilter: true, icon: faUsers, active: chamber === '', select: () => setChamber('') },
-		{ label: 'Senate', chamberFilter: true, icon: faLandmark, active: chamber === 'senate', select: () => setChamber('senate') },
-		{ label: 'House', chamberFilter: true, icon: faHouseFlag, active: chamber === 'house', select: () => setChamber('house') },
+		{
+			label: 'Senate',
+			chamberFilter: true,
+			icon: faLandmark,
+			active: chamber === 'senate',
+			select: () => setChamber('senate'),
+		},
+		{
+			label: 'House',
+			chamberFilter: true,
+			icon: faHouseFlag,
+			active: chamber === 'house',
+			select: () => setChamber('house'),
+		},
 		pastItem('My Past Reps', faClockRotateLeft, 'mine', true),
 		pastItem('Past District Reps', faMapLocationDot, 'district'),
 	];
@@ -80,8 +99,7 @@ export const SideBar = ({ scrolled }: { scrolled: boolean }) => {
 		groupStart?: boolean;
 		/** Hidden in the mobile bottom bar; the reps page shows chamber pills instead. */
 		chamberFilter?: boolean;
-	}[] =
-		screenSelect === 'reps' ? repItems : billItems;
+	}[] = screenSelect === 'reps' ? repItems : billItems;
 
 	return (
 		<aside className={`side-bar ${scrolled ? 'scrolled' : ''}`}>

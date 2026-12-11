@@ -10,7 +10,7 @@ const PAGE_SIZE = 20;
 /** Fetch another page when the discover pool drops to this many unseen bills. */
 const LOW_POOL_THRESHOLD = 10;
 
-type BillTab = 'discover-bills' | 'voted-bills';
+type BillTab = 'discover-bills' | 'voted-bills' | 'pending-actions';
 type SearchType = 'hopper' | 'bill-number';
 
 type Pool = { bills: Bill[]; total: number | null }; // total null = not fetched yet

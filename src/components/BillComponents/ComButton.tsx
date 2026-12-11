@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { Bill, CongressMember } from '../../types';
 import { useDisplayMember } from '../../providers/MemberProvider';
+import { markContacted, useContacts } from '../../hooks/useContacts';
+import { useAuthInfo } from '../../providers/AuthProvider';
 import { useDisplayBills } from '../../providers/BillProvider';
 import { Requests } from '../../api';
 import { PresidentContact } from './PresidentContact';
@@ -152,6 +154,9 @@ const MemberContactRow = ({ member, bill, stance }: { member: CongressMember; bi
 	const [draftOpen, setDraftOpen] = useState(false);
 	const [draft, setDraft] = useState('');
 	const [copied, setCopied] = useState(false);
+	const { user } = useAuthInfo();
+	const { hasContacted } = useContacts(user.username);
+	const messaged = hasContacted(bill.id, member.bioguideId ?? member.id);
 
 	const toggleDraft = async () => {
 		setCopied(false);
@@ -187,9 +192,11 @@ const MemberContactRow = ({ member, bill, stance }: { member: CongressMember; bi
 		}
 		// Record the contact in the audit trail (CWC-gated server-side). Copying is
 		// the moment of intent; a gate rejection must not block the manual send.
-		Requests.recordContactMessage(member.bioguideId ?? member.id, bill.id, draft).catch((err) => {
-			console.warn('Contact not recorded:', err instanceof Error ? err.message : err);
-		});
+		Requests.recordContactMessage(member.bioguideId ?? member.id, bill.id, draft)
+			.then(() => markContacted(bill.id, member.bioguideId ?? member.id))
+			.catch((err) => {
+				console.warn('Contact not recorded:', err instanceof Error ? err.message : err);
+			});
 	};
 
 	return (
@@ -203,6 +210,13 @@ const MemberContactRow = ({ member, bill, stance }: { member: CongressMember; bi
 				<div className='contact-member-info'>
 					<b>{member.name}</b>
 					<span className='contact-member-party'>{member.party}</span>
+					{messaged && (
+						<span
+							className='contact-member-messaged'
+							title='You copied a message to this member about this bill'>
+							✓ Messaged
+						</span>
+					)}
 				</div>
 				<div className='contact-member-actions'>
 					{member.phone && <a href={`tel:${member.phone}`}>📞 {member.phone}</a>}
@@ -292,7 +306,7 @@ const ChamberSection = ({
  * vote (and a veto puts both chambers back in play for an override) — so
  * chamber status is shown as context inside the modal, not used as a gate.
  */
-export const ComButton = ({ bill }: { bill: Bill }) => {
+export const ComButton = ({ bill, highlight = false }: { bill: Bill; highlight?: boolean }) => {
 	const [open, setOpen] = useState(false);
 	const { senators, houseReps } = useDisplayMember();
 	const { voteLog } = useDisplayBills();
@@ -326,9 +340,11 @@ export const ComButton = ({ bill }: { bill: Bill }) => {
 	return (
 		<>
 			<b
-				className='contact-toggle'
+				className={`contact-toggle${highlight ? ' needs-action' : ''}`}
 				title={
-					bill.stage === 'To President'
+					highlight
+						? "Still to do: message the members you haven't yet"
+						: bill.stage === 'To President'
 						? 'Contact the President and your members about this bill'
 						: 'Contact your representative and senators about this bill'
 				}

@@ -223,3 +223,10 @@
 	justify-content: space-evenly;
 	align-items: center;
 }
+
+// Shown on a member row once the reader has copied a message to them about this bill.
+.contact-member-messaged {
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--lightblue);
+}

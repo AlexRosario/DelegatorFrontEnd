@@ -62,5 +62,5 @@ export const useFollows = (username: string) => {
 		}
 	};
 
-	return { isFollowing: (billId: string) => set.has(billId), toggle };
+	return { followed: set, isFollowing: (billId: string) => set.has(billId), toggle };
 };

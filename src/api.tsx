@@ -432,6 +432,12 @@ export const Requests = {
 		// The saved set, sorted and de-duplicated by the server.
 		return ((await res.json()) as { topics: string[] }).topics;
 	},
+	// Which of the reader's members they've messaged about which bill (no message text). 404 until the backend ships it.
+	getMyContacts: async () => {
+		const res = await fetch(`${API_BASE_URL}/me/contacts`, { credentials: 'include' });
+		if (!res.ok) throw new Error(`Failed to load your messages (${res.status})`);
+		return ((await res.json()) as { contacts: { billId: string; bioguideId: string }[] }).contacts;
+	},
 	getMyFollows: async () => {
 		const res = await fetch(`${API_BASE_URL}/me/follows`, { credentials: 'include' });
 		if (!res.ok) throw new Error(`Failed to load followed bills (${res.status})`);

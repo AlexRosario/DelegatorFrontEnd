@@ -25,10 +25,12 @@ export const BillCard = ({
 	bill,
 	className,
 	onClick,
+	needs,
 }: {
 	bill: Bill;
 	className?: string;
 	onClick?: () => void | number;
+	needs?: { vote: boolean; message: boolean }; // Pending Actions: highlight what's still to do
 }) => {
 	const { activeBillTab, voteLog } = useDisplayBills();
 	const [textLink, setTextLink] = useState<string>('');
@@ -169,8 +171,11 @@ export const BillCard = ({
 							className='bill-card_sign-in-link'>
 							Sign in to Vote
 						</Link>
-					) : activeBillTab === 'discover-bills' ? (
-						<VoteButtons bill={bill} />
+					) : activeBillTab === 'discover-bills' || (activeBillTab === 'pending-actions' && !voteCast) ? (
+						<VoteButtons
+							bill={bill}
+							highlight={needs?.vote}
+						/>
 					) : (
 						<div>
 							<VoteButton voteValue={voteCast ?? ''} />
@@ -319,7 +324,10 @@ export const BillCard = ({
 						onClick={() => setChatOpen((open) => !open)}>
 						{chatOpen ? '✕ Close' : `💬 ${commentCount}`}
 					</b>
-					<ComButton bill={bill} />
+					<ComButton
+						bill={bill}
+						highlight={needs?.message}
+					/>
 					<FollowButton billId={bill.id} />
 					{!textLink ? (
 						<b
