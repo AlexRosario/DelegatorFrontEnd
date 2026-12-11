@@ -46,12 +46,7 @@ const trending = [
 		i === 0
 			? [
 					{ kind: 'news' as const, outlet: 'Politico', url: 'https://www.politico.com/', date: daysAgo(0) },
-					{
-						kind: 'report' as const,
-						outlet: 'GDELT TV analysis: CNN',
-						url: 'https://www.gdeltproject.org/',
-						date: daysAgo(1),
-					},
+					{ kind: 'broadcast' as const, outlet: 'CNN', show: 'The Lead with Jake Tapper', date: daysAgo(1) },
 				]
 			: [],
 }));

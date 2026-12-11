@@ -1,5 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCircleInfo } from '@fortawesome/free-solid-svg-icons';
 import { Header } from '../HeaderComponent';
 import { useAuthInfo } from '../../providers/AuthProvider';
 import { BillProvider } from '../../providers/BillProvider';
@@ -20,9 +22,9 @@ import { TOPICS_SAVED_EVENT } from '../TopicsDialog';
  * Spec: "Bill Log Spec" doc, section "Closest to becoming law (v2)".
  */
 
-// Trending: one national ranking by attention, the same for everyone. Step 1 is
-// congress.gov's most-viewed list; news and public discourse come later
-// (spec: "Attention sources").
+// Trending: one national ranking by attention over the last 7 days, the same for everyone:
+// congress.gov's most-viewed list, GDELT's daily TV reports and news outlet feeds
+// (spec: "Decided 2026-12-10: one combined Trending list").
 const TABS: [WhatsMovingTab, string][] = [
 	['pertinent', 'Most pertinent'],
 	['trending', 'Trending'],
@@ -38,6 +40,14 @@ const shortDate = new Intl.DateTimeFormat('en-US', {
 	month: 'short',
 	day: 'numeric',
 });
+
+// C-SPAN "shows" are event titles and can run past 100 characters; cut at a word, full title on hover.
+const SHOW_MAX = 60;
+const shortShow = (show: string) => {
+	if (show.length <= SHOW_MAX) return show;
+	const cut = show.slice(0, SHOW_MAX);
+	return `${cut.slice(0, cut.lastIndexOf(' ') > 30 ? cut.lastIndexOf(' ') : SHOW_MAX).replace(/[\s,.:;…-]+$/, '')}…`;
+};
 
 // eventDate is a plain day ("2026-11-19"). Parse it as a local calendar day;
 // new Date("2026-11-19") would be UTC midnight, the evening before in the US.
@@ -85,6 +95,10 @@ const EntryRow = ({
 	const actionLabel =
 		entry.action === 'message' && entry.tier === 'toPresident' ? 'Tell the President' : ACTION_LABELS[entry.action];
 
+	// Articles are linked; on-air mentions name the show and date only. GDELT's report PDFs are never linked
+	// (decided 2026-12-10); any other kind is ignored.
+	const coverage = entry.coverage?.filter((c) => c.kind === 'news' || c.kind === 'broadcast') ?? [];
+
 	return (
 		<li className={`moving-row${selected ? ' is-selected' : ''}`}>
 			<div className='moving-row_main'>
@@ -129,18 +143,24 @@ const EntryRow = ({
 					</button>
 				)}
 			</div>
-			{entry.coverage && entry.coverage.length > 0 && (
+			{coverage.length > 0 && (
 				<details className='moving-row_coverage'>
-					<summary>Where it's being discussed ({entry.coverage.length})</summary>
+					<summary>Where it's being discussed ({coverage.length})</summary>
 					<ul>
-						{entry.coverage.map((c) => (
-							<li key={c.url}>
-								<a
-									href={c.url}
-									target='_blank'
-									rel='noopener noreferrer'>
-									{c.outlet}
-								</a>{' '}
+						{coverage.map((c) => (
+							<li key={c.kind === 'news' ? c.url : `${c.outlet}|${c.show}|${c.date}`}>
+								{c.kind === 'news' ? (
+									<a
+										href={c.url}
+										target='_blank'
+										rel='noopener noreferrer'>
+										{c.outlet}
+									</a>
+								) : (
+									<span title={c.show}>
+										{c.outlet}, {shortShow(c.show)}
+									</span>
+								)}{' '}
 								· <time dateTime={c.date}>{shortDate.format(localDay(c.date))}</time>
 							</li>
 						))}
@@ -159,23 +179,55 @@ const SourcesCredit = ({ sources }: { sources: AttentionSource[] }) => {
 		.filter((d): d is string => Boolean(d))
 		.sort()
 		.pop();
+	const [open, setOpen] = useState(false);
+	const panelId = useId();
 	return (
-		<p className='moving-sources'>
-			Ranked from{' '}
-			{sources.map((s, i) => (
-				<span key={s.name}>
-					{i > 0 && (i === sources.length - 1 ? ' and ' : ', ')}
-					<a
-						href={s.url}
-						target='_blank'
-						rel='noopener noreferrer'>
-						{s.name}
-					</a>
-				</span>
-			))}
-			. Same list for everyone.
-			{allStale && lastGood && ` Not updated since ${shortDate.format(localDay(lastGood))}.`}
-		</p>
+		<div className='moving-sources'>
+			<p>
+				Ranked from{' '}
+				{sources.map((s, i) => (
+					<span key={s.name}>
+						{i > 0 && (i === sources.length - 1 ? ' and ' : ', ')}
+						<a
+							href={s.url}
+							target='_blank'
+							rel='noopener noreferrer'>
+							{s.name}
+						</a>
+					</span>
+				))}
+				. Same list for everyone.
+				{allStale && lastGood && ` Not updated since ${shortDate.format(localDay(lastGood))}.`}{' '}
+				<button
+					type='button'
+					className='moving-sources_info'
+					aria-expanded={open}
+					aria-controls={panelId}
+					onClick={() => setOpen((o) => !o)}>
+					<FontAwesomeIcon icon={faCircleInfo} /> How Trending works
+				</button>
+			</p>
+			{open && (
+				<div
+					id={panelId}
+					className='moving-sources_panel'>
+					<p>Trending ranks bills by how much attention they got over the last 7 days, using three kinds of sources:</p>
+					<ul>
+						<li>The bills people viewed most on Congress.gov.</li>
+						<li>
+							GDELT's daily reports, Today's Trends on Capitol Hill and Today's Media Trends. They're AI-written
+							summaries of C-SPAN, CNN, Fox News and MS NOW coverage. We use AI to pick out which bills each report
+							mentions, and a bill counts more when several reports mention it.
+						</li>
+						<li>Articles from the news outlets listed above.</li>
+					</ul>
+					<p>
+						GDELT's reports help decide what's trending, but we don't quote them or link to them. Under a bill, "Where
+						it's being discussed" links to the articles and names the TV or C-SPAN show and date where it came up.
+					</p>
+				</div>
+			)}
+		</div>
 	);
 };
 

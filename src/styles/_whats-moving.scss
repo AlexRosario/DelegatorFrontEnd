@@ -227,8 +227,51 @@ $moving-serif: Georgia, 'Times New Roman', serif;
 	font-size: 0.8rem;
 	color: $moving-muted;
 
+	p {
+		margin: 0;
+	}
+
 	a {
 		color: inherit;
 		text-decoration: underline;
+	}
+}
+
+// Undo the global button style in index.css; reads as a small inline link.
+.moving-sources_info {
+	display: inline;
+	margin: 0;
+	padding: 0;
+	border: none;
+	border-radius: 0;
+	box-shadow: none;
+	background: none;
+	color: $moving-ink;
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+
+	&:hover,
+	&:focus,
+	&:focus-visible {
+		background: none;
+		color: var(--red);
+	}
+}
+
+.moving-sources_panel {
+	max-width: 40rem;
+	margin-top: 0.5rem;
+	padding: 0.75rem 1rem;
+	border-left: 2px solid $moving-rule;
+	line-height: 1.5;
+
+	ul {
+		margin: 0.5rem 0;
+		padding-left: 1.1rem;
+	}
+
+	li {
+		margin: 0.25rem 0;
 	}
 }

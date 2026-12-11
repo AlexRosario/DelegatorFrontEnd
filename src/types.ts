@@ -337,13 +337,11 @@ export type WhatsMovingEntry = {
 	coverage?: TrendingCoverage[]; // Trending only: links to where it's discussed, newest first
 	companions?: string[]; // Trending only: other bills grouped into this row (e.g. the Senate version)
 };
-// A link to where a Trending bill is discussed. Never a quote or headline (spec: "links only").
-export type TrendingCoverage = {
-	kind: 'report' | 'news'; // report = GDELT's AI-written TV/C-SPAN analysis (a PDF)
-	outlet: string; // "Politico", "GDELT TV analysis: CNN"
-	url: string;
-	date: string; // YYYY-MM-DD
-};
+// Where a Trending bill is discussed. Never a quote or headline (spec: "links only").
+// news = an article, linked. broadcast = a TV or C-SPAN show that discussed it, named but not linked.
+export type TrendingCoverage =
+	| { kind: 'news'; outlet: string; url: string; date: string } // outlet: "Politico"; date: YYYY-MM-DD
+	| { kind: 'broadcast'; outlet: string; show: string; date: string }; // outlet: "CNN"; show: "The Lead with Jake Tapper"
 // A source Trending draws on; credited above the list. stale = no successful fetch in 3 days.
 export type AttentionSource = { name: string; url: string; lastSuccessOn: string | null; stale: boolean };
 export type WhatsMovingResponse = {
