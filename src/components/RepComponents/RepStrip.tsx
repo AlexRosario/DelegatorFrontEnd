@@ -49,7 +49,7 @@ const RepBubble = ({ member, onOpen }: { member: CongressMember; onOpen: (member
 	);
 };
 
-// Collapse once the page (or the hopper's own scrolling feed) is this far down; expand near the top.
+// Collapse once the page is this far down; expand near the top.
 // The gap between the two is wider than the strip is tall, so the layout shift from collapsing
 // can't flip it straight back.
 const COLLAPSE_AT = 160;
@@ -61,14 +61,12 @@ const useScrolledPastStrip = () => {
 	const [collapsed, setCollapsed] = useState(false);
 	useEffect(() => {
 		const check = () => {
-			const feed = document.querySelector('.bill-feed');
-			const y = Math.max(window.scrollY, feed?.scrollTop ?? 0);
+			const y = window.scrollY;
 			setCollapsed((was) => (was ? y > EXPAND_AT : y > COLLAPSE_AT));
 		};
-		// Capture catches the feed's scroll events too (they don't bubble).
-		document.addEventListener('scroll', check, { capture: true, passive: true });
+		window.addEventListener('scroll', check, { passive: true });
 		check();
-		return () => document.removeEventListener('scroll', check, { capture: true });
+		return () => window.removeEventListener('scroll', check);
 	}, []);
 	return collapsed;
 };

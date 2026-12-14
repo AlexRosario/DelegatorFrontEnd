@@ -3,7 +3,7 @@ import { useDisplayBills } from '../../providers/BillProvider';
 import { BillCard } from './BillCard';
 import { ClipLoader } from 'react-spinners';
 import { BillStatus } from './BillStatus';
-import { useComponentScrollThreshold } from '../../hooks/useComponentScrollThreshold';
+import { useScrollThreshold } from '../../hooks/useScrollThreshold';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import '@fortawesome/free-solid-svg-icons';
 import { faArrowUp } from '@fortawesome/free-solid-svg-icons';
@@ -13,16 +13,23 @@ declare global {
 		__myObserver?: IntersectionObserver;
 	}
 }
+const AUTO_LOAD_BILLS = 60; // 3 batches of 20
+
 export const BillFeed = () => {
-	const { filteredBills, billFilter, setCurrentIndex, currentIndex, searchType, feedTotal, feedExhausted } =
+	const { filteredBills, billFilter, billSort, setCurrentIndex, currentIndex, searchType, feedTotal, feedExhausted } =
 		useDisplayBills();
 
+	// Loads on its own up to this many bills, then waits for "Show more bills", so the page has a
+	// bottom and the footer can come into view. Each click allows another round.
+	const [autoUntil, setAutoUntil] = useState(AUTO_LOAD_BILLS);
+	useEffect(() => setAutoUntil(AUTO_LOAD_BILLS), [billFilter, billSort]);
+	const canAutoLoad = filteredBills.length < autoUntil;
+
 	const [color, setColor] = useState('grey');
-	const containerRef = useRef<HTMLDivElement | null>(null);
 	const sentinelRef = useRef<HTMLDivElement | null>(null);
-	// Show the back-to-top arrow once the feed has scrolled this far down.
+	// Show the back-to-top arrow once the page has scrolled this far down.
 	const SHOW_TOP_ARROW_AFTER_PX = 1500;
-	const isPastThreshold = useComponentScrollThreshold(containerRef, SHOW_TOP_ARROW_AFTER_PX);
+	const isPastThreshold = useScrollThreshold(SHOW_TOP_ARROW_AFTER_PX);
 
 	// Three honest states: still fetching (total unknown), genuinely empty
 	// (facet loaded, nothing to show), or has bills. The old `length === 0 →
@@ -31,14 +38,13 @@ export const BillFeed = () => {
 	const isEmpty = filteredBills.length === 0 && feedTotal !== null;
 	const devMode = import.meta.env.DEV;
 
-	// Infinite scroll: when the bottom sentinel scrolls into the feed's view, bump
+	// Infinite scroll: when the bottom sentinel nears the screen, bump
 	// the provider index — that triggers BillProvider's next fetch batch. Using a
 	// functional update reads the LATEST index (no stale-closure on list length),
 	// and IntersectionObserver fires once per "enter" so it paces one batch per scroll.
 	useEffect(() => {
 		const sentinel = sentinelRef.current;
-		const root = containerRef.current;
-		if (!sentinel || !root || isLoading) return;
+		if (!sentinel || isLoading || !canAutoLoad) return;
 
 		const observer = new IntersectionObserver(
 			(entries) => {
@@ -47,7 +53,8 @@ export const BillFeed = () => {
 					console.log('yo:', currentIndex);
 				}
 			},
-			{ root, rootMargin: '300px', threshold: 0 },
+			// The page scrolls the feed (no inner scroll box), so watch the viewport.
+			{ root: null, rootMargin: '300px', threshold: 0 },
 		);
 		window.__myObserver = observer;
 
@@ -55,7 +62,7 @@ export const BillFeed = () => {
 
 		return () => observer.disconnect();
 		// Re-attach once the first batch has rendered (the sentinel only exists then).
-	}, [setCurrentIndex, isLoading, containerRef.current, sentinelRef.current]);
+	}, [setCurrentIndex, isLoading, canAutoLoad, sentinelRef.current]);
 
 	// Loading spinner color animation
 	useEffect(() => {
@@ -70,11 +77,8 @@ export const BillFeed = () => {
 		<>
 			{devMode && <BillStatus searchType={searchType} />}
 			<div
-				ref={containerRef}
 				id='bill-container'
-				className='bill-feed'
-				style={{ overflowY: 'auto' }} // the container is the scroll box / observer root
-			>
+				className='bill-feed'>
 				{isLoading ? (
 					<ClipLoader
 						color={color}
@@ -100,6 +104,17 @@ export const BillFeed = () => {
 							ref={sentinelRef}
 							style={{ height: 1 }}
 						/>
+						{!feedExhausted && !canAutoLoad && (
+							<button
+								type='button'
+								className='show-more-button'
+								onClick={() => {
+									setAutoUntil(filteredBills.length + AUTO_LOAD_BILLS);
+									setCurrentIndex((prev) => prev + 20);
+								}}>
+								Show more bills
+							</button>
+						)}
 						{feedExhausted && <p className='feed-empty-note'>You’re all caught up.</p>}
 					</>
 				)}
@@ -110,7 +125,7 @@ export const BillFeed = () => {
 				icon={faArrowUp}
 				title='Back to top'
 				className={`scroll-top-arrow ${isPastThreshold ? 'in-view' : ''}`}
-				onClick={() => containerRef.current?.scrollTo({ top: 0, behavior: 'smooth' })}
+				onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
 			/>
 		</>
 	);

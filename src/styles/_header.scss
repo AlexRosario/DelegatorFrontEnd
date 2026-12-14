@@ -324,3 +324,23 @@
 		}
 	}
 }
+
+// Settings → Privacy · Terms · Contact (the footer's links), set apart at the bottom.
+.header-dropdown-legal {
+	display: flex;
+	gap: 12px;
+	width: 100%;
+	padding-top: 10px;
+	border-top: 1px solid var(--hairline);
+	font-size: 11px;
+
+	a {
+		color: var(--muted);
+		text-decoration: none;
+
+		&:hover {
+			color: var(--lightblue);
+			text-decoration: underline;
+		}
+	}
+}

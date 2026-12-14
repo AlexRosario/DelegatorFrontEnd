@@ -119,6 +119,28 @@ export const Header = () => {
 				}}>
 				Delete account
 			</button>
+			{/* Same links as the site footer, which long pages can push out of reach. */}
+			<nav
+				className='header-dropdown-legal'
+				aria-label='Legal'>
+				<Link
+					to='/privacy'
+					onClick={() => {
+						setSettingsOpen(false);
+						setMenuOpen(false);
+					}}>
+					Privacy
+				</Link>
+				<Link
+					to='/terms'
+					onClick={() => {
+						setSettingsOpen(false);
+						setMenuOpen(false);
+					}}>
+					Terms
+				</Link>
+				<a href='mailto:hello@delegatorus.org'>Contact</a>
+			</nav>
 		</>
 	);
 

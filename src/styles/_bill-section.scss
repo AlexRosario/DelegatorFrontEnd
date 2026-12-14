@@ -125,6 +125,8 @@
 }
 
 .bill-feed {
+	// Scrolls with the page (no inner scroll box): the page moves up until the filter row
+	// sticks under the header, then the cards keep scrolling beneath it.
 	display: flex;
 	flex-direction: column;
 	align-items: center;
@@ -132,9 +134,8 @@
 	width: 100%;
 	margin-top: 5%;
 	max-width: 80%;
-	height: 80vh;
-	overflow-y: auto;
 	gap: 1rem;
+	padding-bottom: 2rem;
 }
 
 .bill-feed .bill-card {
@@ -329,5 +330,25 @@
 @keyframes needs-action-pulse {
 	50% {
 		box-shadow: 0 0 0 4px color-mix(in srgb, var(--red) 35%, transparent);
+	}
+}
+
+// "Show more bills" / "Show more": ends automatic loading so the page reaches its footer.
+.show-more-button {
+	margin: 1rem auto;
+	padding: 8px 20px;
+	border: 1px solid var(--lightblue);
+	border-radius: 400px;
+	box-shadow: none;
+	background: none;
+	color: var(--lightblue);
+	font-size: 0.85rem;
+	font-weight: 600;
+	cursor: pointer;
+
+	&:hover,
+	&:focus {
+		background-color: var(--lightblue);
+		color: #fff;
 	}
 }

@@ -1,4 +1,5 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -12,6 +13,7 @@ import BillCard from '../BillComponents/BillCard';
 import type { AttentionSource, Bill, WhatsMovingEntry, WhatsMovingTab } from '../../types';
 import { mockWhatsMoving } from './mockWhatsMoving';
 import { TOPICS_SAVED_EVENT } from '../TopicsDialog';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 
 /*
  * What's Moving: the home page. Every pending bill in the current Congress,
@@ -172,7 +174,31 @@ const EntryRow = ({
 	);
 };
 
-// Credit under the Trending list: every source it draws on, linked. GDELT's terms require the credit and link.
+// Trending's source credit, right under the tabs so it's always in view (GDELT's terms require a
+// visible citation with a link). Congress.gov and GDELT are named and linked on the line; the news
+// outlets are counted there and linked in the "How Trending works" panel.
+// Phones: rows loaded automatically before "Show more bills" (3 pages of 20).
+const AUTO_LOAD_ROWS = 60;
+
+const KEY_SOURCES = ['Congress.gov', 'GDELT Project'];
+
+const SourceLink = ({ source }: { source: AttentionSource }) => (
+	<a
+		href={source.url}
+		target='_blank'
+		rel='noopener noreferrer'>
+		{source.name}
+	</a>
+);
+
+const joinWithAnd = (items: ReactNode[]) =>
+	items.map((item, i) => (
+		<Fragment key={i}>
+			{i > 0 && (i === items.length - 1 ? ' and ' : ', ')}
+			{item}
+		</Fragment>
+	));
+
 const SourcesCredit = ({ sources }: { sources: AttentionSource[] }) => {
 	const allStale = sources.length > 0 && sources.every((s) => s.stale);
 	const lastGood = sources
@@ -182,22 +208,22 @@ const SourcesCredit = ({ sources }: { sources: AttentionSource[] }) => {
 		.pop();
 	const [open, setOpen] = useState(false);
 	const panelId = useId();
+	const key = sources.filter((s) => KEY_SOURCES.includes(s.name));
+	const outlets = sources.filter((s) => !KEY_SOURCES.includes(s.name));
+	const onLine: ReactNode[] = [
+		...key.map((s) => (
+			<SourceLink
+				key={s.name}
+				source={s}
+			/>
+		)),
+		...(outlets.length > 0 ? [`${outlets.length} news outlet${outlets.length === 1 ? '' : 's'}`] : []),
+	];
+
 	return (
 		<div className='moving-sources'>
 			<p>
-				Ranked from{' '}
-				{sources.map((s, i) => (
-					<span key={s.name}>
-						{i > 0 && (i === sources.length - 1 ? ' and ' : ', ')}
-						<a
-							href={s.url}
-							target='_blank'
-							rel='noopener noreferrer'>
-							{s.name}
-						</a>
-					</span>
-				))}
-				. Same list for everyone.
+				Ranked from {joinWithAnd(onLine)}.
 				{allStale && lastGood && ` Not updated since ${shortDate.format(localDay(lastGood))}.`}{' '}
 				<button
 					type='button'
@@ -212,7 +238,10 @@ const SourcesCredit = ({ sources }: { sources: AttentionSource[] }) => {
 				<div
 					id={panelId}
 					className='moving-sources_panel'>
-					<p>Trending ranks bills by how much attention they got over the last 7 days, using three kinds of sources:</p>
+					<p>
+						Trending ranks bills by how much attention they got over the last 7 days. It's the same list for everyone,
+						built from three kinds of sources:
+					</p>
 					<ul>
 						<li>The bills people viewed most on Congress.gov.</li>
 						<li>
@@ -220,7 +249,20 @@ const SourcesCredit = ({ sources }: { sources: AttentionSource[] }) => {
 							summaries of C-SPAN, CNN, Fox News and MS NOW coverage. We use AI to pick out which bills each report
 							mentions, and a bill counts more when several reports mention it.
 						</li>
-						<li>Articles from the news outlets listed above.</li>
+						{outlets.length > 0 && (
+							<li>
+								Articles from{' '}
+								{joinWithAnd(
+									outlets.map((s) => (
+										<SourceLink
+											key={s.name}
+											source={s}
+										/>
+									)),
+								)}
+								.
+							</li>
+						)}
 					</ul>
 					<p>
 						GDELT's reports help decide what's trending, but we don't quote them or link to them. Under a bill, "Where
@@ -308,6 +350,11 @@ export const WhatsMoving = () => {
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const scrollRef = useRef<HTMLDivElement | null>(null);
 	const sentinelRef = useRef<HTMLLIElement | null>(null);
+	// On phones the page scrolls the list (see _whats-moving.scss). There it loads on its own up
+	// to autoUntil rows, then waits for "Show more bills", so the page has a bottom and a footer.
+	const pageScrolls = useMediaQuery('(width < 728px)');
+	const [autoUntil, setAutoUntil] = useState(AUTO_LOAD_ROWS);
+	const canAutoLoad = !pageScrolls || entries.length < autoUntil;
 
 	// First page whenever the tab changes or the reader signs in or out
 	// (signed-in readers get their own ordering).
@@ -315,6 +362,7 @@ export const WhatsMoving = () => {
 		const controller = new AbortController();
 		setState('loading');
 		setSelectedId(null);
+		setAutoUntil(AUTO_LOAD_ROWS);
 		Requests.getWhatsMoving(tab, { asOf: DEV_AS_OF, signal: controller.signal })
 			.then((data) => {
 				setEntries(data.entries);
@@ -350,33 +398,39 @@ export const WhatsMoving = () => {
 		return () => window.removeEventListener(TOPICS_SAVED_EVENT, reload);
 	}, []);
 
+	const loadMore = () => {
+		if (!nextCursor || loadingMore) return;
+		setLoadingMore(true);
+		Requests.getWhatsMoving(tab, { cursor: nextCursor, asOf: DEV_AS_OF })
+			.then((data) => {
+				setEntries((prev) => {
+					const seen = new Set(prev.map((e) => e.billId));
+					return [...prev, ...data.entries.filter((e) => !seen.has(e.billId))];
+				});
+				setNextCursor(data.nextCursor ?? null);
+			})
+			.catch((err) => console.error(err))
+			.finally(() => setLoadingMore(false));
+	};
+
 	// Load the next page when the last row scrolls into view: inside the list box on desktop,
 	// or in the page on phones, where the box doesn't scroll (see _whats-moving.scss).
 	useEffect(() => {
 		const sentinel = sentinelRef.current;
-		if (!sentinel || !nextCursor || loadingMore) return;
+		if (!sentinel || !nextCursor || loadingMore || !canAutoLoad) return;
 		const box = scrollRef.current;
 		const root = box && getComputedStyle(box).overflowY !== 'visible' ? box : null;
 		const observer = new IntersectionObserver(
 			([hit]) => {
-				if (!hit.isIntersecting) return;
-				setLoadingMore(true);
-				Requests.getWhatsMoving(tab, { cursor: nextCursor, asOf: DEV_AS_OF })
-					.then((data) => {
-						setEntries((prev) => {
-							const seen = new Set(prev.map((e) => e.billId));
-							return [...prev, ...data.entries.filter((e) => !seen.has(e.billId))];
-						});
-						setNextCursor(data.nextCursor ?? null);
-					})
-					.catch((err) => console.error(err))
-					.finally(() => setLoadingMore(false));
+				if (hit.isIntersecting) loadMore();
 			},
 			{ root, rootMargin: '0px 0px 200px 0px' },
 		);
 		observer.observe(sentinel);
 		return () => observer.disconnect();
-	}, [tab, nextCursor, loadingMore, entries.length]);
+		// loadMore reads the same state listed here.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
+	}, [tab, nextCursor, loadingMore, entries.length, canAutoLoad]);
 
 	return (
 		<div className='feed-page'>
@@ -452,6 +506,7 @@ export const WhatsMoving = () => {
 											: 'Pending bills'}
 							</span>
 						</div>
+						{tab === 'trending' && state === 'ready' && sources.length > 0 && <SourcesCredit sources={sources} />}
 
 						{state === 'loading' && <p className='feed-empty'>Loading what's moving…</p>}
 
@@ -493,7 +548,21 @@ export const WhatsMoving = () => {
 											<li
 												ref={sentinelRef}
 												className='moving-more'>
-												{loadingMore ? 'Loading more…' : ''}
+												{loadingMore ? (
+													'Loading more…'
+												) : canAutoLoad ? (
+													''
+												) : (
+													<button
+														type='button'
+														className='show-more-button'
+														onClick={() => {
+															setAutoUntil(entries.length + AUTO_LOAD_ROWS);
+															loadMore();
+														}}>
+														Show more bills
+													</button>
+												)}
 											</li>
 										)}
 									</ol>
@@ -509,7 +578,6 @@ export const WhatsMoving = () => {
 								</p>
 							))}
 
-						{tab === 'trending' && state === 'ready' && sources.length > 0 && <SourcesCredit sources={sources} />}
 
 						{selectedId && (
 							<SelectedBill
