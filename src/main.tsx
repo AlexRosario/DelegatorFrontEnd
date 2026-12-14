@@ -17,7 +17,7 @@ import privacySource from './content/privacy.md?raw';
 import termsSource from './content/terms.md?raw';
 
 // Bump when the matching doc changes.
-const PRIVACY_UPDATED = 'December 8, 2026';
+const PRIVACY_UPDATED = 'December 14, 2026';
 const TERMS_UPDATED = 'December 7, 2026';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

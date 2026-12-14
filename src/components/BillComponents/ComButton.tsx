@@ -375,17 +375,6 @@ export const ComButton = ({ bill, highlight = false }: { bill: Bill; highlight?:
 							{bill.stage === 'To President' ? 'Contact the President and your members' : 'Contact your members'} about{' '}
 							{bill.type.toUpperCase()} {bill.number}
 						</h4>
-						{(() => {
-							// When CWC delivery launches, sending will require a verified email +
-							// Census-verified district — start nudging users toward that now.
-							const stored = localStorage.getItem('user');
-							const user = stored ? JSON.parse(stored) : null;
-							return user && user.emailVerified === false ? (
-								<p className='contact-chamber-note'>
-									📬 Verify your email (check your inbox) to be ready for direct message delivery when it launches.
-								</p>
-							) : null;
-						})()}
 						{/* Before the President: the one stage where the White House can still act. */}
 						{bill.stage === 'To President' && (
 							<PresidentContact

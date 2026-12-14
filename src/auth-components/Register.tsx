@@ -8,14 +8,16 @@ import { ErrorMessage } from '../components/errorMessages';
 import { useNavigate } from 'react-router-dom';
 import * as _ from 'lodash-es';
 import { faker } from '@faker-js/faker';
-import type { FrontEndRegistrant } from '../types';
+import type { FrontEndRegistrant, User } from '../types';
 import { TurnstileWidget } from './TurnstileWidget';
+import { VerifyCode } from './VerifyCode';
 
 // Backend error codes from POST /auth/register, in plain words.
 const REGISTER_ERRORS: Record<string, string> = {
 	captcha_failed: 'The security check failed. Please try it again.',
 	too_many_signups: 'Too many sign-ups from your network. Please try again in an hour.',
 	age_required: 'You must be 13 or older to create an account.',
+	email_failed: "We couldn't send a code to that email. Check the address and try again.",
 };
 
 export function RegisterInput({ labelText, inputProps }: { labelText: string; inputProps: ComponentProps<'input'> }) {
@@ -57,6 +59,16 @@ export const Register = () => {
 	const navigate = useNavigate();
 
 	const passwordsMismatch = confirm !== '' && password !== confirm;
+	// Set once the form is accepted: the account waits on the emailed code (VerifyCode).
+	const [pendingId, setPendingId] = useState<string | null>(null);
+
+	const onVerified = (userInfo: User) => {
+		// The session cookie was set by the verify call; vote log is server-seeded.
+		localStorage.setItem('user', JSON.stringify(userInfo));
+		setUser(userInfo);
+		toast.success('Your account is ready.');
+		navigate('/bills', { state: address });
+	};
 
 	const handleRegister = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -117,15 +129,8 @@ export const Register = () => {
 				return;
 			}
 
-			toast.success('Registration successful');
-
-			const data = await Requests.loginUser({ username, password });
-			// Session cookie is set by the server; vote log is server-seeded.
-			localStorage.setItem('user', JSON.stringify(data.userInfo));
-
-			await setUser(data.userInfo);
-
-			navigate('/bills', { state: address });
+			setPendingId(message.pendingId);
+			setIsFormSubmitted(false);
 		} catch (error) {
 			console.error('Fetch error:', error);
 			setTurnstileReset((n) => n + 1);
@@ -149,6 +154,29 @@ export const Register = () => {
 			},
 		};
 	};
+
+	if (pendingId) {
+		return (
+			<div className='register'>
+				<div className='register-card'>
+					<div className='register-head'>
+						<h2>Check your email</h2>
+					</div>
+					<VerifyCode
+						pendingId={pendingId}
+						email={email}
+						onVerified={onVerified}
+						onBack={(reason) => {
+							// The form keeps what was typed; a resubmit needs a fresh security check.
+							setPendingId(null);
+							setTurnstileReset((n) => n + 1);
+							if (reason) toast.error(reason);
+						}}
+					/>
+				</div>
+			</div>
+		);
+	}
 
 	return (
 		<div className='register'>

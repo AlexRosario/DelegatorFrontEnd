@@ -40,7 +40,9 @@ export const SignIn = () => {
         toast.error(
           err.message === 'too_many_logins'
             ? 'Too many failed sign-in attempts. Please wait 15 minutes and try again.'
-            : 'No matching credentials found'
+            : err.message === 'email_unverified'
+              ? "This account's email was never verified. Please create a new account."
+              : 'No matching credentials found'
         );
         console.error('Fetch error:', err.message);
       });

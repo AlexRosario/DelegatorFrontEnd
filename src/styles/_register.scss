@@ -189,3 +189,40 @@
 	margin: 8px 0;
 	min-height: 65px; // reserve the widget's height so the form doesn't jump
 }
+
+/* Sign-up step 2: the emailed code. */
+.verify-code_input {
+	font-size: 1.4rem;
+	letter-spacing: 0.4em;
+	text-align: center;
+}
+
+.verify-code_error {
+	margin: 0;
+	font-size: 0.85rem;
+	color: var(--danger-fg);
+}
+
+.verify-code_links {
+	display: flex;
+	justify-content: space-between;
+	gap: 1rem;
+
+	button {
+		margin: 0;
+		padding: 0;
+		border: none;
+		box-shadow: none;
+		background: none;
+
+		&:focus,
+		&:focus-visible {
+			background: none;
+		}
+
+		&:disabled {
+			opacity: 0.6;
+			cursor: default;
+		}
+	}
+}

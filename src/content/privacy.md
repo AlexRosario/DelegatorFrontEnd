@@ -65,6 +65,8 @@ Some browsers send a "Do Not Track" signal. Delegator doesn't track you across o
 
 We keep your data while your account exists, and you can delete it at any time.
 
+When you sign up, we hold what you entered (your email, username, address and district, and your password in hashed form) for about an hour at most while you confirm your email with the code we send. If you don't enter the code in that time, we delete it.
+
 - **Delete your account:** go to Settings → Delete account and enter your password. We immediately and permanently delete your account, address, email, every vote, every comment, every message, and your topics and followed bills. Vote totals that included you shrink right away.
 - **Get a copy of your data:** email privacy@delegatorus.org and we'll send it to you.
 - **Correct your data:** email us to fix your address or other details.

@@ -6,6 +6,7 @@ import type {
 	DonorSummary,
 	PastRep,
 	Topic,
+	User,
 	WhatsMovingResponse,
 	WhatsMovingTab,
 } from './types';
@@ -61,6 +62,31 @@ export const Requests = {
 			.catch((error) => {
 				return error.message;
 			});
+	},
+	// Sign-up step 2: the emailed 6-digit code. Success creates the account and sets the
+	// session cookie (so credentials must be included). Throws the server's error code,
+	// with attemptsLeft attached for a wrong code.
+	verifySignup: async (pendingId: string, code: string): Promise<User> => {
+		const res = await fetch(`${API_BASE_URL}/auth/register/verify`, {
+			method: 'POST',
+			credentials: 'include',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ pendingId, code }),
+		});
+		const body = await res.json().catch(() => ({}));
+		if (!res.ok) throw Object.assign(new Error(body.message ?? `verify_failed_${res.status}`), body);
+		return body.userInfo as User;
+	},
+	resendSignupCode: async (pendingId: string) => {
+		const res = await fetch(`${API_BASE_URL}/auth/register/resend`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ pendingId }),
+		});
+		if (!res.ok) {
+			const body = await res.json().catch(() => ({}));
+			throw Object.assign(new Error(body.message ?? `resend_failed_${res.status}`), body); // keeps retryAfter
+		}
 	},
 	async loginUser(credentials: { username: string; password: string }) {
 		try {
