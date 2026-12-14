@@ -8,9 +8,11 @@
 	color: var(--lightblue);
 	background-color: $card-bg;
 	text-align: center;
-	padding: 4%;
-	width: 75%;
-	max-width: 450px;
+	// Fixed sizes, not percentages: cards sit in different containers (hopper feed, My Bills
+	// carousel, Pending Actions list) and must look the same in all of them. Phones: _responsive.scss.
+	padding: 24px;
+	width: 450px;
+	max-width: 100%;
 	min-width: 360px;
 	height: 599px;
 	box-shadow: 0 22px 34px #161c2d2e;
@@ -307,6 +309,7 @@
 
 .bill-footer-actions {
 	display: flex;
+	flex-wrap: wrap; // onto a second line wherever the card is too narrow for all of them
 	justify-content: space-evenly;
 	align-items: center;
 	width: 100%;

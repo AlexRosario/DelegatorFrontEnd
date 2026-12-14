@@ -11,8 +11,60 @@
 	gap: 20px;
 	max-width: 600px;
 	width: 100%;
+	max-height: 120px;
 	padding: 10px 0 4px;
 	overflow-x: auto;
+	transform-origin: top center;
+	transition:
+		max-height 0.5s ease,
+		padding 0.5s ease,
+		opacity 0.4s ease,
+		transform 0.5s ease;
+
+	// Scrolled down: folds up toward the header, where the compact copy takes over.
+	&.is-collapsed {
+		max-height: 0;
+		padding: 0;
+		opacity: 0;
+		transform: scale(0.6);
+		overflow: hidden;
+	}
+}
+
+// The compact copy in the header: photo and alignment ring only.
+.header-reps {
+	display: flex;
+	align-items: center;
+	margin-right: 16px;
+}
+
+.rep-strip--header {
+	gap: 10px;
+	max-height: none;
+	padding: 0;
+	overflow: visible;
+	opacity: 0;
+	transition: opacity 0.2s ease; // quicker than the bubbles' glide (RepStrip), which is the motion
+	pointer-events: none;
+
+	&.is-shown {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
+	.rep-ring {
+		padding: 2px;
+
+		img {
+			width: 34px;
+			height: 34px;
+		}
+	}
+
+	.rep-bubble-name,
+	.rep-bubble-score {
+		display: none;
+	}
 }
 
 .rep-bubble {

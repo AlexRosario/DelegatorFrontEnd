@@ -13,10 +13,13 @@
 	display: flex;
 	flex-direction: column;
 	align-items: center;
-	justify-content: center;
+	justify-content: flex-start; // with the min-height below, center would float short tabs mid-screen
 	text-align: center;
 	padding: 0 30px;
 	width: 100%;
+	// A sticky filter row can't stay stuck past the bottom of its container, so short tabs
+	// (one Bill Number result, a few My Bills) still get a full screen of room under the header.
+	min-height: calc(100vh - var(--header-h, 0px));
 }
 
 /* Back-to-top arrow: fixed to the VIEWPORT (not the container — the container's
@@ -55,17 +58,21 @@
 	display: flex;
 	flex-direction: column;
 	width: 100%;
-	overflow-x: none;
 	align-items: center;
-	overflow-y: auto;
-	position: relative; /* positioning context for .scroll-top-arrow */
+	// No overflow here: a scrolling ancestor would stop the filter row from sticking under the header.
+	position: relative;
+	min-height: calc(100vh - var(--header-h, 0px)); // same reason as .bill-container
 }
 
 .search-options {
+	// Stays at the top under the header while bills scroll beneath it (--header-h is set by Header).
 	// Its own layer above the bill cards and carousel arrows (z-index 100), so an open
 	// dropdown isn't drawn under them. Below the sticky arrow (1200) and modals (2000).
-	position: relative;
+	position: sticky;
+	top: var(--header-h, 0px);
 	z-index: 150;
+	padding: 10px 0;
+	background-color: var(--bg);
 	display: flex;
 	flex-direction: column;
 	justify-content: space-between;

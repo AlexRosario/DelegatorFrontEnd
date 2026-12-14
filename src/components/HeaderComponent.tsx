@@ -2,7 +2,7 @@ import { faHamburger, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import mainLogo from '../assets/main-logo.png';
 import { useAuthInfo } from '../providers/AuthProvider';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { defaultUser } from '../providers/AuthProvider';
 import { useEffect } from 'react';
@@ -10,6 +10,7 @@ import { Requests } from '../api';
 import { useScreenInfo } from '../providers/ScreenProvider';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
 import { TopicsDialog } from './TopicsDialog';
+import { HEADER_REPS_SLOT } from '../constants/layout';
 
 const NAV_ITEMS = [
 	{ label: 'Bills', screen: 'bills' },
@@ -28,6 +29,18 @@ export const Header = () => {
 	const [deleteOpen, setDeleteOpen] = useState(false);
 	const [topicsOpen, setTopicsOpen] = useState(false);
 	const isSignedIn = Boolean(user.username);
+	const headerRef = useRef<HTMLDivElement | null>(null);
+
+	// Publish the header's height so things that stick under it (the bills filter rows) sit flush.
+	useEffect(() => {
+		const el = headerRef.current;
+		if (!el) return;
+		const publish = () => document.documentElement.style.setProperty('--header-h', `${el.offsetHeight}px`);
+		publish();
+		const observer = new ResizeObserver(publish);
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, []);
 
 	useEffect(() => {
 		const handleScroll = () => {
@@ -108,7 +121,9 @@ export const Header = () => {
 
 	return (
 		<>
-			<div className={`header-container ${scrolled ? 'scrolled' : ''}`}>
+			<div
+				ref={headerRef}
+				className={`header-container ${scrolled ? 'scrolled' : ''}`}>
 				<Link
 					to='/'
 					className='logo-wrapper'>
@@ -135,6 +150,12 @@ export const Header = () => {
 						</div>
 					</nav>
 				)}
+
+				{/* RepStrip portals a compact copy of the rep bubbles here once the bills page scrolls. */}
+				<div
+					id={HEADER_REPS_SLOT}
+					className='header-reps'
+				/>
 
 				<div className='header-user'>
 					<div className='header-actions'>

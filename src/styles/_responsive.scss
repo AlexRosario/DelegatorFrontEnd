@@ -46,10 +46,11 @@
 	}
 }
 
-/* Below ~620px the width chain (container padding × .bill-feed 80%) leaves
-   less room than the card's old 360px minimum — the card was cropping its
-   content. Let the card own the viewport instead. */
-@media (max-width: 620px) {
+/* While the sidebar is the bottom bar (under 728px, see _sidebar.scss), the width chain
+   (container padding × .bill-feed 80%) leaves too little room for the card's 360px minimum
+   and its footer actions overflowed. Let the card own the viewport until the sidebar moves
+   to the side. */
+@media (width < 728px) {
 	.bill-container {
 		padding: 0 8px;
 	}
@@ -64,9 +65,6 @@
 		padding: 16px 12px 12px;
 		/* Fit small phone screens: never taller than the visible area above the bottom bar. */
 		height: min(599px, calc(100dvh - 200px));
-	}
-	.bill-footer-actions {
-		flex-wrap: wrap;
 	}
 }
 
