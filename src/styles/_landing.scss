@@ -183,3 +183,15 @@
 		text-align: left;
 	}
 }
+
+// "Forgot your password or username?" under the sign-in button.
+.sign-in-forgot {
+	align-self: center;
+	font-size: 0.8rem;
+	color: var(--lightblue);
+	text-decoration: none;
+
+	&:hover {
+		text-decoration: underline;
+	}
+}

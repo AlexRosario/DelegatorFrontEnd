@@ -11,6 +11,7 @@ import { faker } from '@faker-js/faker';
 import type { FrontEndRegistrant, User } from '../types';
 import { TurnstileWidget } from './TurnstileWidget';
 import { VerifyCode } from './VerifyCode';
+import { PasswordInput } from './PasswordInput';
 
 // Backend error codes from POST /auth/register, in plain words.
 const REGISTER_ERRORS: Record<string, string> = {
@@ -24,7 +25,7 @@ export function RegisterInput({ labelText, inputProps }: { labelText: string; in
 	return (
 		<div className='input-wrap'>
 			<label>{labelText}</label>
-			<input {...inputProps} />
+			{inputProps.type === 'password' ? <PasswordInput {...inputProps} /> : <input {...inputProps} />}
 		</div>
 	);
 }

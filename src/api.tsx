@@ -77,6 +77,31 @@ export const Requests = {
 		if (!res.ok) throw Object.assign(new Error(body.message ?? `verify_failed_${res.status}`), body);
 		return body.userInfo as User;
 	},
+	// Forgot password, step 1. The server answers the same whether or not the email has an account.
+	forgotPassword: async (email: string) => {
+		const res = await fetch(`${API_BASE_URL}/auth/password/forgot`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ email }),
+		});
+		if (!res.ok) {
+			const body = await res.json().catch(() => ({}));
+			throw new Error(body.message ?? `forgot_failed_${res.status}`);
+		}
+	},
+	// Step 2: code + new password. Success signs out every other session and signs this one in
+	// (session cookie, so credentials must be included). Throws the server's error code.
+	resetPassword: async (email: string, code: string, newPassword: string): Promise<User> => {
+		const res = await fetch(`${API_BASE_URL}/auth/password/reset`, {
+			method: 'POST',
+			credentials: 'include',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ email, code, newPassword }),
+		});
+		const body = await res.json().catch(() => ({}));
+		if (!res.ok) throw new Error(body.message ?? `reset_failed_${res.status}`);
+		return body.userInfo as User;
+	},
 	resendSignupCode: async (pendingId: string) => {
 		const res = await fetch(`${API_BASE_URL}/auth/register/resend`, {
 			method: 'POST',

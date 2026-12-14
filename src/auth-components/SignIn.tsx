@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Requests } from '../api';
 import toast from 'react-hot-toast';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthInfo } from '../providers/AuthProvider';
+import { PasswordInput } from './PasswordInput';
 
 export const SignIn = () => {
   const [name, setName] = useState('');
@@ -66,16 +67,19 @@ export const SignIn = () => {
           onChange={(e) => setName(e.target.value)}
         />
 
-        <input
+        <PasswordInput
           className="password"
-          type="password"
           name="password"
           placeholder="Password"
+          autoComplete="current-password"
           value={pWord}
           onChange={(e) => setPWord(e.target.value)}
         />
 
         <button type="submit">Sign In</button>
+        <Link to="/forgot-password" className="sign-in-forgot">
+          Forgot your password or username?
+        </Link>
       </form>
     </>
   );

@@ -226,3 +226,42 @@
 		}
 	}
 }
+
+/* Password field with a show/hide toggle (PasswordInput): sign-in and sign-up. */
+.password-field {
+	position: relative;
+	width: 100%;
+
+	input {
+		padding-right: 2.5rem;
+	}
+}
+
+// Two classes, to beat the form-wide button styles on .sign-in-field and the global button.
+.password-field .password-field_toggle {
+	position: absolute;
+	top: 50%;
+	right: 0.4rem;
+	transform: translateY(-50%);
+	width: auto;
+	margin: 0;
+	padding: 0.3rem;
+	border: none;
+	border-radius: 4px;
+	box-shadow: none;
+	background: none;
+	color: var(--muted);
+	font-size: 0.9rem;
+	line-height: 1;
+	cursor: pointer;
+
+	&:hover,
+	&:focus {
+		background: none;
+		color: var(--lightblue);
+	}
+
+	&:focus-visible {
+		outline: 2px solid var(--lightblue);
+	}
+}

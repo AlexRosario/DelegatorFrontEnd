@@ -6,6 +6,7 @@ import { AuthProvider } from './providers/AuthProvider';
 import { ScreenProvider } from './providers/ScreenProvider';
 import { Home } from './components/Home';
 import { Register } from './auth-components/Register';
+import { ForgotPassword } from './auth-components/ForgotPassword';
 import App from './App';
 import { Feed } from './components/FeedComponents/Feed';
 import { WhatsMoving } from './components/WhatsMoving/WhatsMoving';
@@ -47,6 +48,10 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 						<Route
 							path='/home'
 							element={<Home />}
+						/>
+						<Route
+							path='/forgot-password'
+							element={<ForgotPassword />}
 						/>
 						<Route
 							path='/privacy'
