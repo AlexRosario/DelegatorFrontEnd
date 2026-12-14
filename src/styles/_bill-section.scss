@@ -29,7 +29,7 @@
 	position: fixed;
 	bottom: 24px;
 	right: 24px;
-	z-index: 1200; /* above content, below the rep/contact modals (2000) */
+	z-index: 1200; /* above content, below the rep/contact modals (10002) */
 	background-color: var(--surface-alt);
 	border: var(--text) 1px solid;
 	border-radius: 50%;
@@ -67,7 +67,7 @@
 .search-options {
 	// Stays at the top under the header while bills scroll beneath it (--header-h is set by Header).
 	// Its own layer above the bill cards and carousel arrows (z-index 100), so an open
-	// dropdown isn't drawn under them. Below the sticky arrow (1200) and modals (2000).
+	// dropdown isn't drawn under them. Below the sticky arrow (1200) and modals (10002).
 	position: sticky;
 	top: var(--header-h, 0px);
 	z-index: 150;

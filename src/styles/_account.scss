@@ -19,7 +19,7 @@
 .modal-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 1000;
+	z-index: 10002; // above the sticky header (10000) and its menus (10001)
 	display: flex;
 	align-items: center;
 	justify-content: center;

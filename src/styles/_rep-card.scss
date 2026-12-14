@@ -1,3 +1,5 @@
+@use 'tokens' as *;
+
 .rep-section {
 	padding: 20px;
 
@@ -14,76 +16,225 @@
 }
 
 .rep-card {
-	position: relative;
-	padding: 20px 0;
-	margin-bottom: 20px;
-	max-height: 260px;
-	max-width: 750px;
-	background-color: var(--surface-alt);
-	border: solid var(--lightblue);
-	border-radius: 15px;
-	overflow: hidden;
-	perspective: 1200px;
-	width: 80%;
-}
-
-/* Flip machinery: both faces share one grid cell so the card keeps its natural
-   (content-driven) height — unlike the bill flip, which has a fixed height. */
-.rep-flip-inner {
+	// Name across the top; photo and details side by side under it.
 	display: grid;
-	width: 100%;
-	transform-style: preserve-3d;
-	transition: transform 0.6s ease;
-	width: 100%;
-}
-.rep-card.flipped .rep-flip-inner {
-	transform: rotateY(180deg);
-}
-.rep-flip-face {
-	grid-area: 1 / 1;
-	position: relative;
-	min-width: 0;
-	backface-visibility: hidden;
-	-webkit-backface-visibility: hidden;
-}
-.rep-flip-front {
-	display: flex;
-	justify-content: space-around;
+	grid-template-columns: auto 1fr;
+	grid-template-areas:
+		'name name'
+		'photo body';
 	align-items: center;
-}
-.rep-flip-back {
-	transform: rotateY(180deg);
-	padding: 0 16px 26px;
-	max-height: 215px;
-	overflow-y: auto;
-	font-size: 0.75rem;
+	gap: 12px 20px;
+	width: 80%;
+	max-width: 640px;
+	margin-bottom: 20px;
+	padding: 18px 22px;
+	box-sizing: border-box;
+	// Same card language as the bill cards: hairline, soft shadow, chamber strip on top.
+	background-color: var(--surface-alt);
+	border: 1px solid var(--hairline);
+	border-top: 4px solid transparent;
+	border-radius: 14px;
+	box-shadow: 0 10px 24px var(--shadow);
+	text-align: left;
+	transition:
+		transform 0.15s ease,
+		box-shadow 0.15s ease;
+
+	&:hover {
+		transform: translateY(-2px);
+		box-shadow: 0 14px 30px var(--shadow);
+	}
+
+	// Chamber strip: House = brand red, Senate = brand blue (as on bill cards).
+	&--house {
+		border-top-color: var(--red);
+	}
+	&--senate {
+		border-top-color: var(--lightblue);
+	}
 }
 
-.rep-flip-toggle {
+.rep-card_name {
+	grid-area: name;
 	margin: 0;
-	padding: 3px 10px;
-	font-size: 0.65rem;
-	cursor: pointer;
+	font-size: 1.15rem;
+	letter-spacing: 0.02em;
+	line-height: 1.15;
+}
 
-	&.to-donors {
-		width: 65%;
-	}
+// Photo inside the alignment ring (.rep-ring, from _reps-contact.scss), larger than a bubble.
+.rep-card_photo {
+	grid-area: photo;
+	padding: 4px;
 
-	&.back-to-profile {
-		position: absolute;
-		top: 6px;
-		left: 10px;
+	img {
+		width: 84px;
+		height: 84px;
 	}
 }
 
-.rep-creds {
-	align-items: center;
+.rep-card_body {
+	grid-area: body;
 	display: flex;
 	flex-direction: column;
-	justify-content: space-between;
-	height: 50%;
+	gap: 6px;
+	min-width: 0;
 }
-/* Donors face content */
+
+.rep-card_role {
+	margin: 0;
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: var(--muted);
+}
+
+.rep-card_alignment {
+	margin: 0;
+	font-size: 0.85rem;
+}
+
+// Pills like the bill card's footer actions; "Full profile" is filled as the main one.
+.rep-card_actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin-top: 4px;
+	font-size: 0.75rem;
+	font-weight: 600;
+
+	a,
+	button {
+		margin: 0;
+		padding: 4px 12px;
+		border: 1px solid rgba($lightblue, 0.45);
+		border-radius: 400px;
+		box-shadow: none;
+		background: none;
+		color: var(--lightblue);
+		font: inherit;
+		text-decoration: none;
+		cursor: pointer;
+
+		&:hover,
+		&:focus-visible {
+			border-color: var(--lightblue);
+			background-color: rgba($lightblue, 0.1);
+		}
+	}
+
+	button {
+		border-color: var(--lightblue);
+		background-color: var(--lightblue);
+		color: #fff;
+
+		&:hover,
+		&:focus,
+		&:focus-visible {
+			background-color: var(--darkblue);
+			border-color: var(--darkblue);
+		}
+	}
+}
+
+// Alignment bar + "72% aligned with you" (card and profile).
+.rep-alignment {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	font-size: 0.8rem;
+
+	.alignment-bar {
+		height: 10px;
+		margin: 2px 0;
+	}
+}
+
+.rep-alignment_empty {
+	margin: 0;
+	font-size: 0.8rem;
+	font-style: italic;
+	color: var(--muted);
+}
+
+/* Full profile (RepProfileModal): fills the whole screen, over the header. Built on the
+   .rep-modal shell from _reps-contact.scss; content stays a readable width, centered. */
+.rep-modal.rep-profile {
+	width: 100vw;
+	max-width: none;
+	height: 100dvh;
+	max-height: none;
+	padding: 24px max(24px, calc((100vw - 760px) / 2));
+	border-radius: 0;
+	box-sizing: border-box;
+	background-color: var(--surface-alt);
+	text-align: left;
+	overscroll-behavior: contain; // scrolling the profile never scrolls the page behind it
+
+	// Stays in reach while the profile scrolls.
+	.rep-modal-close {
+		position: sticky;
+		top: 0;
+		float: right;
+		width: 36px;
+		height: 36px;
+		font-size: 1.4rem;
+	}
+}
+
+.rep-profile_head {
+	display: flex;
+	align-items: center;
+	gap: 18px;
+
+	img.rep-photo {
+		width: 96px;
+		height: 118px;
+		object-fit: cover;
+		border-radius: 10px;
+	}
+
+	h3 {
+		margin: 0;
+	}
+}
+
+.rep-profile_section {
+	margin-top: 20px;
+	padding-top: 14px;
+	border-top: 1px solid var(--hairline);
+	font-size: 0.85rem;
+
+	h4 {
+		margin: 0 0 8px;
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--muted);
+	}
+}
+
+.rep-profile_contact {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	a {
+		color: var(--lightblue);
+	}
+}
+
+.rep-profile_note {
+	margin: 8px 0 0;
+	font-size: 0.75rem;
+	line-height: 1.45;
+	color: var(--muted);
+}
+
+/* Donors (in the full profile) */
 
 .rep-donors-title {
 	margin: 0 0 8px;
@@ -136,35 +287,6 @@
 	margin: 8px 0 0;
 	font-size: 0.65rem;
 	opacity: 0.75;
-}
-
-.rep-card-left {
-	font-size: 0.8rem;
-	display: flex;
-	flex-direction: column;
-}
-
-.rep-card-right {
-	display: flex;
-	flex-direction: column;
-	overflow: hidden;
-	align-items: center;
-	padding: 10px;
-	box-sizing: border-box;
-	font-size: 0.8rem;
-	flex-shrink: 1;
-	flex-grow: 0;
-
-	img.rep-photo {
-		width: 100px;
-		max-height: 50%;
-	}
-}
-
-.rep-score {
-	cursor: pointer;
-	-webkit-user-select: none;
-	user-select: none;
 }
 
 .alignment-bar {

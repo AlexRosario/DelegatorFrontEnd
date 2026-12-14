@@ -25,24 +25,17 @@
 	}
 	.rep-card {
 		width: 100%;
-		height: 15vh;
-		font-size: 0.7rem;
+		gap: 10px 14px;
+		padding: 14px;
 	}
-	/* Donors face: stack the two lists and scroll within the fixed card height. */
+	.rep-card_photo img {
+		width: 68px;
+		height: 68px;
+	}
+	/* Profile donors: stack the two lists. */
 	.rep-donors-columns {
 		flex-direction: column;
 		gap: 10px;
-	}
-
-	.rep-card-right {
-		font-size: 0.6rem;
-	}
-	.rep-card-left {
-		font-size: 0.6rem;
-	}
-	.rep-card-right img.rep-photo {
-		max-height: 100px;
-		max-width: 75px;
 	}
 }
 

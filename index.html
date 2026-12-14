@@ -7,6 +7,17 @@
     <!-- Real light + dark themes live in index.css; this also stops browsers
          from applying their own forced dark mode on top of ours. -->
     <meta name="color-scheme" content="light dark" />
+    <!-- Apply the saved theme before first paint, so the page never flashes the wrong one.
+         Same logic as src/theme.ts. -->
+    <script>
+      (function () {
+        try {
+          var choice = localStorage.getItem('theme');
+          var dark = choice === 'dark' || (choice !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
     <title>Delegator — Track bills, hold Congress accountable</title>
   </head>
   <body>

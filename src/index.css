@@ -3,10 +3,10 @@
 	line-height: 1.5;
 	font-weight: 400;
 
-	/* Theme follows the device: light by default, dark under prefers-color-scheme.
-	   Every color below is a theme token — style rules should use these, never
-	   hard-coded white/black, so both themes stay legible. */
-	color-scheme: light dark;
+	/* Light by default; dark tokens under [data-theme='dark'] below (src/theme.ts sets it
+	   from the Settings choice or the device). Every color below is a theme token — style
+	   rules should use these, never hard-coded white/black, so both themes stay legible. */
+	color-scheme: light;
 	color: var(--text);
 	background-color: var(--bg);
 
@@ -123,42 +123,42 @@ button:focus-visible {
 	background-color: var(--red-solid);
 }
 
-@media (prefers-color-scheme: dark) {
-	:root {
-		--red: #e58a5f;
-		--lightblue: #7cc0cc;
-		--accent-hover: #a3d6df;
-		--offblack: #d9dcd6;
+/* Dark theme: set on <html> by src/theme.ts (Light / Dark / Auto in Settings). */
+:root[data-theme='dark'] {
+	color-scheme: dark;
+	--red: #e58a5f;
+	--lightblue: #7cc0cc;
+	--accent-hover: #a3d6df;
+	--offblack: #d9dcd6;
 
-		--bg: #12181c;
-		--surface: #1b2328;
-		--surface-alt: #202a30;
-		--text: #dce5ea;
-		--text-strong: #f2f2ef;
-		--ink: #e6e4df;
-		--ink-muted: rgba(230, 228, 223, 0.66);
-		--ink-rule: rgba(230, 228, 223, 0.2);
-		--ink-hover: rgba(230, 228, 223, 0.08);
-		--on-ink: #12181c;
-		--on-accent: #0f1a1d;
-		--muted: rgba(220, 229, 234, 0.72);
-		--hairline: rgba(255, 255, 255, 0.14);
-		--subtle-bg: rgba(255, 255, 255, 0.06);
-		--track: #2f3a40;
-		--input-bg: #141b1f;
-		--input-border: #3a464d;
-		--button-bg: #2b4a5e;
-		--shadow: rgba(0, 0, 0, 0.45);
+	--bg: #12181c;
+	--surface: #1b2328;
+	--surface-alt: #202a30;
+	--text: #dce5ea;
+	--text-strong: #f2f2ef;
+	--ink: #e6e4df;
+	--ink-muted: rgba(230, 228, 223, 0.66);
+	--ink-rule: rgba(230, 228, 223, 0.2);
+	--ink-hover: rgba(230, 228, 223, 0.08);
+	--on-ink: #12181c;
+	--on-accent: #0f1a1d;
+	--muted: rgba(220, 229, 234, 0.72);
+	--hairline: rgba(255, 255, 255, 0.14);
+	--subtle-bg: rgba(255, 255, 255, 0.06);
+	--track: #2f3a40;
+	--input-bg: #141b1f;
+	--input-border: #3a464d;
+	--button-bg: #2b4a5e;
+	--shadow: rgba(0, 0, 0, 0.45);
 
-		--warn-bg: #3a2f0b;
-		--warn-fg: #f3d98a;
-		--warn-border: #5c4a12;
-		--success-fg: #8fd67f;
-		--success-icon: #6cc35a;
-		--danger-fg: #f29191;
-		--danger-icon: #ef6b6b;
-		--amber-fg: #e8c76d;
-	}
+	--warn-bg: #3a2f0b;
+	--warn-fg: #f3d98a;
+	--warn-border: #5c4a12;
+	--success-fg: #8fd67f;
+	--success-icon: #6cc35a;
+	--danger-fg: #f29191;
+	--danger-icon: #ef6b6b;
+	--amber-fg: #e8c76d;
 }
 @font-face {
 	font-family: 'Barlow';

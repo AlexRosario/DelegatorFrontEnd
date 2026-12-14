@@ -50,6 +50,10 @@ export const alignmentColor = (score: number | null): string => {
 	return '#f44336';
 };
 
+/** Ring around a rep's photo (bubbles, cards): fills clockwise to the score in its color; solid gray when there's no data. */
+export const alignmentRing = (score: number | null): string =>
+	score === null ? alignmentColor(null) : `conic-gradient(${alignmentColor(score)} ${score}%, var(--track) 0)`;
+
 /**
  * How often this member's recorded votes agree with the user's votes on the
  * same bills. `score` is null (not 0) when no bills overlap — "no data" and

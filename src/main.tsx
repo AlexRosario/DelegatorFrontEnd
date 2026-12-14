@@ -16,6 +16,9 @@ import { LegalPage } from './components/LegalPage';
 import { SiteFooter } from './components/SiteFooter';
 import privacySource from './content/privacy.md?raw';
 import termsSource from './content/terms.md?raw';
+import { initTheme } from './theme';
+
+initTheme();
 
 // Bump when the matching doc changes.
 const PRIVACY_UPDATED = 'December 14, 2026';

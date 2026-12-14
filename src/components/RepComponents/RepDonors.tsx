@@ -22,7 +22,7 @@ const DonorList = ({ heading, entries }: { heading: string; entries: DonorSummar
 	</div>
 );
 
-/** Back face of the rep card: top campaign donors from FEC filings. */
+/** Top campaign donors from FEC filings, in the rep's full profile (RepProfileModal). */
 export const RepDonors = ({ member }: { member: CongressMember }) => {
 	const bioguideId = member.bioguideId ?? member.id;
 	const [summary, setSummary] = useState<DonorSummary | null>(null);

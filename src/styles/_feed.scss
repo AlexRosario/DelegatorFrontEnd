@@ -94,8 +94,13 @@ $feed-serif: Georgia, 'Times New Roman', serif;
 	}
 }
 
-/* Filter row — resets the global button chrome from index.css. */
+/* Filter row — resets the global button chrome from index.css. The hero scrolls away;
+   this row stays under the header (--header-h is set by Header), like the bills filters. */
 .feed-filters {
+	position: sticky;
+	top: var(--header-h, 0px);
+	z-index: 150;
+	background: $card-bg;
 	display: flex;
 	flex-direction: column;
 	gap: 1rem;

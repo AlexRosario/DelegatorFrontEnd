@@ -3,8 +3,8 @@ import { createPortal } from 'react-dom';
 import { HEADER_REPS_SLOT } from '../../constants/layout';
 import type { CongressMember } from '../../types';
 import { useDisplayMember } from '../../providers/MemberProvider';
-import { useAlignment, alignmentColor } from '../../hooks/useAlignment';
-import { RepCard } from './RepCard';
+import { useAlignment, alignmentRing } from '../../hooks/useAlignment';
+import { RepProfileModal } from './RepProfile';
 
 /**
  * The ring fills clockwise in proportion to the alignment score and takes the
@@ -15,10 +15,7 @@ const RepBubble = ({ member, onOpen }: { member: CongressMember; onOpen: (member
 	const chamber = member.area === 'US House' ? 'House' : 'Senate';
 	const { score, comparedCount, missedCount } = useAlignment(bioguideId, chamber);
 
-	const ringBackground =
-		score === null
-			? alignmentColor(null)
-			: `conic-gradient(${alignmentColor(score)} ${score}%, var(--track) 0)`;
+	const ringBackground = alignmentRing(score);
 	const missedNote = missedCount > 0 ? `; missed ${missedCount} vote${missedCount === 1 ? '' : 's'}` : '';
 	// The inferred (unrecorded-votes) score is deliberately NOT in the tooltip —
 	// it's disclosed by clicking the score on the rep's card.
@@ -78,7 +75,7 @@ const useScrolledPastStrip = () => {
 
 /**
  * Instagram-stories-style strip of the user's reps, senators first. Clicking a
- * bubble opens that rep's full card in a modal over the feed. Scrolled down,
+ * bubble opens that rep's full profile (RepProfileModal). Scrolled down,
  * the strip folds away and a compact copy sits in the header (like chat apps'
  * profile bubbles).
  */
@@ -132,16 +129,6 @@ export const RepStrip = () => {
 		}
 	}, [collapsed]);
 
-	// Escape closes the modal.
-	useEffect(() => {
-		if (!openRep) return;
-		const onKey = (e: KeyboardEvent) => {
-			if (e.key === 'Escape') setOpenRep(null);
-		};
-		window.addEventListener('keydown', onKey);
-		return () => window.removeEventListener('keydown', onKey);
-	}, [openRep]);
-
 	if (reps.length === 0) return null;
 
 	return (
@@ -176,22 +163,10 @@ export const RepStrip = () => {
 				)}
 
 			{openRep && (
-				<div
-					className='rep-modal-backdrop'
-					onClick={() => setOpenRep(null)}>
-					{/* stopPropagation so clicks inside the card don't dismiss it */}
-					<div
-						className='rep-modal'
-						onClick={(e) => e.stopPropagation()}>
-						<button
-							className='rep-modal-close'
-							aria-label='Close'
-							onClick={() => setOpenRep(null)}>
-							×
-						</button>
-						<RepCard member={openRep} />
-					</div>
-				</div>
+				<RepProfileModal
+					member={openRep}
+					onClose={() => setOpenRep(null)}
+				/>
 			)}
 		</>
 	);

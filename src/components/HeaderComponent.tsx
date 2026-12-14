@@ -10,7 +10,9 @@ import { Requests } from '../api';
 import { useScreenInfo } from '../providers/ScreenProvider';
 import { DeleteAccountDialog } from './DeleteAccountDialog';
 import { TopicsDialog } from './TopicsDialog';
+import { ThemePicker } from './ThemePicker';
 import { HEADER_REPS_SLOT } from '../constants/layout';
+import { clearLocalUserData } from '../theme';
 
 const NAV_ITEMS = [
 	{ label: 'Bills', screen: 'bills' },
@@ -53,7 +55,7 @@ export const Header = () => {
 
 	const logOut = async () => {
 		setUser(defaultUser);
-		localStorage.clear();
+		clearLocalUserData();
 		// The session lives in an httpOnly cookie — ask the server to clear it.
 		await Requests.logout();
 		window.location.href = '/';
@@ -62,7 +64,7 @@ export const Header = () => {
 	// After deletion the server has already cleared the session cookie.
 	const afterDelete = () => {
 		setUser(defaultUser);
-		localStorage.clear();
+		clearLocalUserData();
 		window.location.href = '/';
 	};
 
@@ -90,6 +92,7 @@ export const Header = () => {
 	const accountItems = (
 		<>
 			<span className='header-dropdown-user'>{user.username}</span>
+			<ThemePicker />
 			<button
 				type='button'
 				className='topics-link'

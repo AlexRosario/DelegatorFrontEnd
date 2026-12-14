@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { createPortal } from 'react-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleInfo } from '@fortawesome/free-solid-svg-icons';
 import { Header } from '../HeaderComponent';
@@ -231,11 +232,12 @@ const SourcesCredit = ({ sources }: { sources: AttentionSource[] }) => {
 	);
 };
 
-// The chosen bill's full card, shown under the list.
+// The chosen bill's full card, in a pop-up centered on the screen. Portaled to <body> so
+// no ancestor can clip or offset it; React context (bill/member providers) still flows through.
 const SelectedBill = ({ billId, onClose }: { billId: string; onClose: () => void }) => {
 	const [bill, setBill] = useState<Bill | null>(null);
 	const [state, setState] = useState<LoadState>('loading');
-	const ref = useRef<HTMLElement | null>(null);
+	const closeRef = useRef<HTMLButtonElement | null>(null);
 
 	useEffect(() => {
 		const controller = new AbortController();
@@ -245,31 +247,50 @@ const SelectedBill = ({ billId, onClose }: { billId: string; onClose: () => void
 			setBill(b);
 			setState(b ? 'ready' : 'error');
 		});
-		ref.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 		return () => controller.abort();
 	}, [billId]);
 
-	return (
-		<section
-			id='moving-selected-bill'
-			ref={ref}
-			className='moving-selected'
-			aria-live='polite'>
-			<button
-				type='button'
-				className='moving-selected_close'
-				onClick={onClose}>
-				Close ✕
-			</button>
-			{state === 'loading' && <p className='feed-empty'>Loading the bill…</p>}
-			{state === 'error' && <p className='feed-empty'>This bill couldn't be loaded.</p>}
-			{state === 'ready' && bill && (
-				<BillCard
-					key={bill.id}
-					bill={bill}
-				/>
-			)}
-		</section>
+	// Focus moves into the pop-up once, on open; the latest onClose is read through a ref so
+	// parent re-renders (a new arrow each time) never re-run this and steal focus.
+	const onCloseRef = useRef(onClose);
+	onCloseRef.current = onClose;
+	useEffect(() => {
+		closeRef.current?.focus();
+		const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onCloseRef.current();
+		window.addEventListener('keydown', onKey);
+		return () => window.removeEventListener('keydown', onKey);
+	}, []);
+
+	return createPortal(
+		<div
+			className='rep-modal-backdrop'
+			onClick={onClose}>
+			<section
+				id='moving-selected-bill'
+				className='moving-selected'
+				role='dialog'
+				aria-modal='true'
+				aria-label={bill ? bill.title : 'Bill'}
+				aria-live='polite'
+				onClick={(e) => e.stopPropagation()}>
+				<button
+					ref={closeRef}
+					type='button'
+					className='moving-selected_close'
+					onClick={onClose}>
+					Close ✕
+				</button>
+				{state === 'loading' && <p className='feed-empty'>Loading the bill…</p>}
+				{state === 'error' && <p className='feed-empty'>This bill couldn't be loaded.</p>}
+				{state === 'ready' && bill && (
+					<BillCard
+						key={bill.id}
+						bill={bill}
+					/>
+				)}
+			</section>
+		</div>,
+		document.body,
 	);
 };
 
@@ -329,10 +350,13 @@ export const WhatsMoving = () => {
 		return () => window.removeEventListener(TOPICS_SAVED_EVENT, reload);
 	}, []);
 
-	// Load the next page when the last row scrolls into view inside the list box.
+	// Load the next page when the last row scrolls into view: inside the list box on desktop,
+	// or in the page on phones, where the box doesn't scroll (see _whats-moving.scss).
 	useEffect(() => {
 		const sentinel = sentinelRef.current;
 		if (!sentinel || !nextCursor || loadingMore) return;
+		const box = scrollRef.current;
+		const root = box && getComputedStyle(box).overflowY !== 'visible' ? box : null;
 		const observer = new IntersectionObserver(
 			([hit]) => {
 				if (!hit.isIntersecting) return;
@@ -348,7 +372,7 @@ export const WhatsMoving = () => {
 					.catch((err) => console.error(err))
 					.finally(() => setLoadingMore(false));
 			},
-			{ root: scrollRef.current, rootMargin: '0px 0px 200px 0px' },
+			{ root, rootMargin: '0px 0px 200px 0px' },
 		);
 		observer.observe(sentinel);
 		return () => observer.disconnect();

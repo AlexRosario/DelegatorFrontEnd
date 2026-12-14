@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Requests } from '../../api';
 import type { BillCommentRecord } from '../../types';
+import { clearLocalUserData } from '../../theme';
 
 /**
  * Discussion panel for one bill. Mounted only while open, so fetching on mount
@@ -53,7 +54,7 @@ export const BillChat = ({ billId, onPosted }: { billId: string; onPosted?: () =
 		} catch (error) {
 			if (error instanceof Error && error.message === 'session_expired') {
 				alert('Your session has expired — please sign in again to comment.');
-				localStorage.clear();
+				clearLocalUserData();
 				window.location.href = '/Home';
 				return;
 			}

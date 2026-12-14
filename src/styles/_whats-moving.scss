@@ -115,7 +115,7 @@ $moving-serif: Georgia, 'Times New Roman', serif;
 	text-align: center;
 }
 
-// The list scrolls inside its own box, about 5 rows tall; the page doesn't move.
+// The list scrolls inside its own box, about 5 rows tall; the page doesn't move (desktop).
 .moving-scroll {
 	max-height: min(40rem, 75vh);
 	overflow-y: auto;
@@ -126,6 +126,12 @@ $moving-serif: Georgia, 'Times New Roman', serif;
 	&:focus-visible {
 		outline: 2px solid var(--lightblue);
 		outline-offset: 2px;
+	}
+
+	// Phones: the page scrolls instead, so the hero scrolls away and the tabs stick under the header.
+	@media (width < 728px) {
+		max-height: none;
+		overflow: visible;
 	}
 }
 
@@ -146,32 +152,34 @@ $moving-serif: Georgia, 'Times New Roman', serif;
 	color: $moving-muted;
 }
 
-// The chosen bill's card, under the list.
+// The chosen bill's card, in a pop-up centered on the screen (backdrop: .rep-modal-backdrop).
 .moving-selected {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	gap: 0.5rem;
-	padding: 1.5rem 0 0;
-	scroll-margin-top: 1rem;
+	width: min(480px, 94vw);
+	max-height: 92dvh;
+	overflow-y: auto;
+	overscroll-behavior: contain;
 }
 
 .moving-selected_close {
 	align-self: flex-end;
 	margin: 0;
-	padding: 0.3rem 0.6rem;
+	padding: 0.3rem 0.7rem;
 	border: none;
-	border-radius: 0;
+	border-radius: 400px;
 	box-shadow: none;
-	background: none;
-	color: $moving-muted;
+	background: var(--surface);
+	color: $moving-ink;
 	font: inherit;
 	font-size: 0.85rem;
 
 	&:hover,
 	&:focus,
 	&:focus-visible {
-		background: none;
+		background: var(--surface);
 		color: var(--red);
 	}
 }

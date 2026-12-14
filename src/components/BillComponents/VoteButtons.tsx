@@ -7,6 +7,7 @@ import { useAuthInfo } from '../../providers/AuthProvider';
 import { invalidateMemberVotes } from '../../hooks/useAlignment';
 import type { CanonicalRollCallVote } from '../../utils/parser-utils';
 import { VoteButton } from './VoteButton';
+import { clearLocalUserData } from '../../theme';
 
 type HouseVote = {
 	id: string | null;
@@ -92,7 +93,7 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 			// the user to sign back in instead of silently dropping their vote.
 			if (error instanceof Error && error.message === 'session_expired') {
 				alert('Your session has expired — please sign in again to vote.');
-				localStorage.clear();
+				clearLocalUserData();
 				window.location.href = '/Home';
 				return;
 			}

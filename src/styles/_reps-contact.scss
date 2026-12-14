@@ -85,7 +85,7 @@
 .rep-modal-backdrop {
 	position: fixed;
 	inset: 0;
-	z-index: 2000;
+	z-index: 10002; // above the sticky header (10000) and its menus (10001)
 	background: #161c2d8c;
 	display: flex;
 	align-items: center;
@@ -99,12 +99,6 @@
 	max-height: 85vh;
 	overflow-y: auto;
 	border-radius: 12px;
-
-	.rep-card {
-		width: 100%;
-		height: auto;
-		margin: 0;
-	}
 }
 
 .rep-modal-close {
