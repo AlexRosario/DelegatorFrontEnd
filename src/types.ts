@@ -260,6 +260,14 @@ export type MemberVote = {
 	billId: string;
 	vote: 'Yea' | 'Nay' | 'Present' | 'Not Voting';
 	date: string; // ISO date string
+	/** Set on rows the server took from a bill's final roll call; null on older rows the app recorded at vote time. */
+	rollCallId?: string | null;
+};
+
+// GET /members/:bioguideId/cosponsorships — every stated position from sponsoring. Dates are YYYY-MM-DD.
+export type Cosponsorships = {
+	sponsored: { billId: string; date: string }[];
+	cosponsored: { billId: string; date: string; withdrawnDate: string | null; original: boolean }[];
 };
 type PartyVotes = {
 	yes: number;

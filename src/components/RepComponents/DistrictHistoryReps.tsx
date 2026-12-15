@@ -7,12 +7,26 @@ import { RepCard } from './RepCard';
 // Seat-history members are a congress.gov subset, not DB rows. Fill in what
 // RepCard reads so it renders them like any other rep. RepCard only reads a
 // handful of fields, so the cast is safe; missing ones (phone etc.) stay empty.
-const toCardMember = (term: SeatTerm): CongressMember =>
+// Their time in office comes from the seat history itself (every span this member
+// held one of these seats), so alignment never credits them with bills from
+// outside it. Spans in other seats aren't known here, which only leaves bills out.
+const toCardMember = (term: SeatTerm, allTerms: SeatTerm[]): CongressMember =>
 	({
 		...term.member,
 		bioguideId: term.member.id,
 		area: term.chamber === 'Senate' ? 'US Senate' : 'US House',
 		field_offices: [],
+		currentMember: allTerms.some((t) => t.member.id === term.member.id && t.endYear === null),
+		chamberTerms: allTerms
+			.filter((t) => t.member.id === term.member.id)
+			.map((t) => ({
+				chamber: t.chamber,
+				startYear: t.startYear,
+				endYear: t.endYear,
+				startCongress: t.startCongress,
+				endCongress: t.endCongress,
+			}))
+			.sort((a, b) => a.startYear - b.startYear),
 	}) as unknown as CongressMember;
 
 const seatLabel = (history: DistrictHistory, chamber: string) => {
@@ -86,7 +100,7 @@ export const DistrictHistoryReps = ({ chamber }: { chamber: string }) => {
 					{visible.map((term) => (
 						<RepCard
 							key={`${term.member.id}-${term.chamber}-${term.startCongress}`}
-							member={toCardMember(term)}
+							member={toCardMember(term, history.terms)}
 							tenure={
 								<div className='rep-tenure'>
 									<span className='rep-tenure-reason'>

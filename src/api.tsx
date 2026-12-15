@@ -1,6 +1,7 @@
 import type {
 	AiSummary,
 	BillCommentRecord,
+	Cosponsorships,
 	DistrictHistory,
 	LocalVotes,
 	DonorSummary,
@@ -220,6 +221,18 @@ export const Requests = {
 		if (response.status === 401) throw new Error('session_expired');
 		if (!response.ok) throw new Error(`Vote failed with status ${response.status}`);
 		return response.json();
+	},
+	// Public. Never throws: no data just means no stated positions.
+	getMemberCosponsorships: async (bioguideId: string): Promise<Cosponsorships> => {
+		const empty: Cosponsorships = { sponsored: [], cosponsored: [] };
+		try {
+			const response = await fetch(`${API_BASE_URL}/members/${bioguideId}/cosponsorships`);
+			if (!response.ok) throw new Error(`Cosponsorships failed with status ${response.status}`);
+			return { ...empty, ...(await response.json()) };
+		} catch (err) {
+			console.error('Error fetching cosponsorships:', err);
+			return empty;
+		}
 	},
 	getMemberVoteLog: async (bioguideId: string) => {
 		try {

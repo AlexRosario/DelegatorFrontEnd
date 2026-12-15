@@ -12,7 +12,11 @@ export const repRoleLine = (member: CongressMember) => {
  * joined or left (an even year; regular terms turn over on Jan 3 of odd years, so those are clear).
  * With no term data yet, assumes they were: unknown isn't a reason to leave a bill out.
  */
-export const servedInYear = (member: CongressMember, chamber: 'House' | 'Senate', year: number): boolean | 'unsure' => {
+export const servedInYear = (
+	member: Pick<CongressMember, 'chamberTerms' | 'currentMember'>,
+	chamber: 'House' | 'Senate',
+	year: number
+): boolean | 'unsure' => {
 	const spans = member.chamberTerms;
 	if (!spans) return true;
 	let unsure = false;

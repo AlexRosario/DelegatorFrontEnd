@@ -9,9 +9,13 @@ import { repRoleLine } from '../../utils/rep-utils';
 // full profile (RepProfileModal). `tenure` marks a past rep: shown under the role, card dimmed.
 export const RepCard = ({ member, tenure }: { member: CongressMember; tenure?: ReactNode }) => {
 	const chamber = member.area === 'US House' ? 'House' : 'Senate';
-	const { score, unanimousCounted, missedCounted } = useAlignment(member);
+	const { score, unanimousCounted, missedCounted, statedCounted } = useAlignment(member);
 	// Say what's in the number, so a screenshot of it can't pass for recorded votes only.
-	const includes = [unanimousCounted > 0 && 'includes unanimous consent', missedCounted > 0 && 'counts missed votes'].filter(Boolean);
+	const includes = [
+		statedCounted > 0 && 'includes stated positions',
+		unanimousCounted > 0 && 'includes unanimous consent',
+		missedCounted > 0 && 'counts missed votes',
+	].filter(Boolean);
 	const [profileOpen, setProfileOpen] = useState(false);
 
 	return (

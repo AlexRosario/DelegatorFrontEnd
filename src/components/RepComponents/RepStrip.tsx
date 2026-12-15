@@ -11,13 +11,17 @@ import { RepProfileModal } from './RepProfile';
  * score's threshold color; a full gray ring means "nothing to compare yet".
  */
 const RepBubble = ({ member, onOpen }: { member: CongressMember; onOpen: (member: CongressMember) => void }) => {
-	const { score, comparedCount, missedCount, unanimousCounted, missedCounted } = useAlignment(member);
+	const { score, comparedCount, missedCount, unanimousCounted, missedCounted, statedCounted } = useAlignment(member);
 
 	const ringBackground = alignmentRing(score);
 	const missedNote =
 		missedCount > 0 && missedCounted === 0 ? `; missed ${missedCount} vote${missedCount === 1 ? '' : 's'}` : '';
 	// Say what's in the number, like the rep card does. The all-votes total lives in the full profile.
-	const includes = [unanimousCounted > 0 && 'includes unanimous consent', missedCounted > 0 && 'counts missed votes']
+	const includes = [
+		statedCounted > 0 && 'includes stated positions',
+		unanimousCounted > 0 && 'includes unanimous consent',
+		missedCounted > 0 && 'counts missed votes',
+	]
 		.filter(Boolean)
 		.map((part) => `, ${part}`)
 		.join('');

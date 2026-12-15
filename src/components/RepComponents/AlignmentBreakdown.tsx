@@ -1,8 +1,9 @@
-import type { Alignment, AlignmentEntry, AlignmentKind } from '../../hooks/useAlignment';
+import type { Alignment, AlignmentEntry, AlignmentKind, StatedPosition } from '../../hooks/useAlignment';
 import { setAlignmentPrefs, useAlignmentPrefs } from '../../hooks/useAlignmentPrefs';
 
 const GROUP_LABEL: Record<AlignmentKind, string> = {
 	recorded: 'Recorded votes',
+	stated: 'Stated support (sponsor or cosponsor)',
 	unanimous: "Unanimous consent (didn't object)",
 	voice: 'Voice vote (no individual record)',
 	unrecorded: 'Acted on without a recorded method',
@@ -25,11 +26,27 @@ const GROUP_ORDER: AlignmentKind[] = [
 const billLabel = (entry: AlignmentEntry) =>
 	entry.bill ? `${entry.bill.type.toUpperCase()} ${entry.bill.number}` : entry.billId;
 
+const shortDate = (iso: string) =>
+	new Date(`${iso.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-US', {
+		month: 'short',
+		day: 'numeric',
+		year: 'numeric',
+		timeZone: 'UTC',
+	});
+
+/** "Cosponsored Mar 4, 2025", or the withdrawal, shown beside any kind of position. */
+const statedNote = (stated: StatedPosition) =>
+	stated.withdrawnDate
+		? `Withdrew as cosponsor ${shortDate(stated.withdrawnDate)}`
+		: `${stated.role === 'sponsor' ? 'Sponsored' : 'Cosponsored'} ${shortDate(stated.date)}`;
+
 const theirSide = (entry: AlignmentEntry) => {
 	const outcome = entry.position === 'Yea' ? 'passed' : 'failed';
 	switch (entry.kind) {
 		case 'recorded':
 			return `Voted ${entry.position}`;
+		case 'stated':
+			return null; // the note says it
 		case 'unanimous':
 			return `Didn't object · ${outcome}`;
 		case 'voice':
@@ -45,11 +62,12 @@ const theirSide = (entry: AlignmentEntry) => {
  * how the member's position is known. Shown in the full profile.
  */
 export const AlignmentBreakdown = ({ alignment, chamber }: { alignment: Alignment; chamber: 'House' | 'Senate' }) => {
-	const { countUnanimous, countMissed } = useAlignmentPrefs();
+	const { countUnanimous, countMissed, countStated } = useAlignmentPrefs();
 	const { totalScore, totalCount, entries } = alignment;
 
 	const counted: Record<AlignmentKind, string> = {
 		recorded: 'In the score',
+		stated: countStated ? 'In the score' : 'Total only',
 		unanimous: countUnanimous ? 'In the score' : 'Total only',
 		voice: 'Total only',
 		unrecorded: 'Total only',
@@ -77,6 +95,14 @@ export const AlignmentBreakdown = ({ alignment, chamber }: { alignment: Alignmen
 						onChange={(e) => setAlignmentPrefs({ countMissed: e.target.checked })}
 					/>
 					Count missed votes against them
+				</label>
+				<label>
+					<input
+						type='checkbox'
+						checked={countStated}
+						onChange={(e) => setAlignmentPrefs({ countStated: e.target.checked })}
+					/>
+					Count sponsoring or cosponsoring as Yes
 				</label>
 				<p className='rep-profile_note'>These settings apply to every rep's score and ring.</p>
 			</div>
@@ -111,6 +137,7 @@ export const AlignmentBreakdown = ({ alignment, chamber }: { alignment: Alignmen
 									</span>
 									<span className='alignment-group_votes'>
 										You: {entry.userVote}
+										{entry.stated && ` · ${statedNote(entry.stated)}`}
 										{theirSide(entry) && ` · ${theirSide(entry)}`}
 										{entry.matched !== null && (
 											<span className={entry.matched ? 'match' : 'mismatch'}>{entry.matched ? ' ✓' : ' ✗'}</span>

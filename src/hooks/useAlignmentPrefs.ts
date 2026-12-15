@@ -10,10 +10,12 @@ export type AlignmentPrefs = {
 	countUnanimous: boolean;
 	/** A missed vote ("Not Voting") counts as not matching you. Off by default: absence isn't disagreement. */
 	countMissed: boolean;
+	/** Sponsoring or cosponsoring a bill counts as Yes when there's no recorded vote. Off by default: it's a statement, not a vote. */
+	countStated: boolean;
 };
 
 export const ALIGNMENT_PREFS_KEY = 'alignmentPrefs';
-const DEFAULTS: AlignmentPrefs = { countUnanimous: true, countMissed: false };
+const DEFAULTS: AlignmentPrefs = { countUnanimous: true, countMissed: false, countStated: false };
 
 const read = (): AlignmentPrefs => {
 	try {

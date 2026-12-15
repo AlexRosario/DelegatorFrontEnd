@@ -4,7 +4,7 @@ import { useDisplayBills } from '../providers/BillProvider';
 import { chamberPassage, chamberFailure, chamberDispositionDate } from '../utils/passage-utils';
 import { servedInYear } from '../utils/rep-utils';
 import { useAlignmentPrefs } from './useAlignmentPrefs';
-import type { Bill, CongressMember, MemberVote } from '../types';
+import type { Bill, CongressMember, Cosponsorships, MemberVote } from '../types';
 
 /**
  * One member-vote-log fetch per bioguideId per session — RepCard and RepStrip
@@ -17,6 +17,17 @@ const getMemberVotes = (bioguideId: string): Promise<MemberVote[]> => {
 	if (!cached) {
 		cached = Requests.getMemberVoteLog(bioguideId).then((votes) => votes ?? []);
 		memberVotesCache.set(bioguideId, cached);
+	}
+	return cached;
+};
+
+const cosponsorshipsCache = new Map<string, Promise<Cosponsorships>>();
+
+const getCosponsorships = (bioguideId: string): Promise<Cosponsorships> => {
+	let cached = cosponsorshipsCache.get(bioguideId);
+	if (!cached) {
+		cached = Requests.getMemberCosponsorships(bioguideId);
+		cosponsorshipsCache.set(bioguideId, cached);
 	}
 	return cached;
 };
@@ -35,12 +46,13 @@ export const invalidateMemberVotes = (bioguideId: string) => {
  *  - unrecorded → the chamber acted, but the record names no method
  *  - missed     → a roll call happened and they didn't vote
  *  - present    → they voted "Present"
+ *  - stated     → no recorded vote, but they sponsored or cosponsored it (stated support)
  *  - notServing → the chamber acted without a roll call when they weren't in it (or the record
  *                 can't tell), so the chamber's outcome isn't theirs
  *  - none       → their chamber hasn't voted on it
  */
 export type AlignmentKind =
-	'recorded' | 'unanimous' | 'voice' | 'unrecorded' | 'missed' | 'present' | 'notServing' | 'none';
+	'recorded' | 'stated' | 'unanimous' | 'voice' | 'unrecorded' | 'missed' | 'present' | 'notServing' | 'none';
 
 export type AlignmentEntry = {
 	billId: string;
@@ -51,7 +63,11 @@ export type AlignmentEntry = {
 	position: 'Yea' | 'Nay' | null;
 	/** null when there's no position to compare. */
 	matched: boolean | null;
+	/** Their sponsorship of the bill, on any kind of entry, so a vote that contradicts it shows. */
+	stated?: StatedPosition;
 };
+
+export type StatedPosition = { role: 'sponsor' | 'cosponsor'; date: string; withdrawnDate: string | null };
 
 export type Alignment = {
 	/** 0–100 over recorded votes, plus unanimous consent and missed votes when the reader's
@@ -63,8 +79,9 @@ export type Alignment = {
 	/** How many unanimous-consent / missed bills went into `score` (0 when the setting is off). */
 	unanimousCounted: number;
 	missedCounted: number;
-	/** Every bill the chamber acted on: recorded votes plus positions attributed from unanimous
-	 *  consent, voice votes and unrecorded actions (missed votes per the setting). An estimate. */
+	statedCounted: number;
+	/** Recorded votes plus stated positions and positions attributed from unanimous consent,
+	 *  voice votes and unrecorded actions (missed votes per the setting). An estimate. */
 	totalScore: number | null;
 	totalCount: number;
 	entries: AlignmentEntry[];
@@ -89,6 +106,7 @@ const EMPTY_ALIGNMENT: Alignment = {
 	missedCount: 0,
 	unanimousCounted: 0,
 	missedCounted: 0,
+	statedCounted: 0,
 	totalScore: null,
 	totalCount: 0,
 	entries: [],
@@ -107,8 +125,12 @@ const percent = (matched: number, count: number) => (count === 0 ? null : (match
 export function useAlignment(member: CongressMember): Alignment {
 	const bioguideId = member.bioguideId ?? member.id;
 	const chamber = member.area === 'US House' ? 'House' : 'Senate';
+	// Keyed on the term data's content, not the member object: some callers build the object
+	// on every render, and depending on it would recompute (and re-render) without end.
+	const termsKey = JSON.stringify(member.chamberTerms ?? null);
+	const currentMember = member.currentMember;
 	const { voteLog, votedBills } = useDisplayBills();
-	const { countUnanimous, countMissed } = useAlignmentPrefs();
+	const { countUnanimous, countMissed, countStated } = useAlignmentPrefs();
 	const [alignment, setAlignment] = useState<Alignment>(EMPTY_ALIGNMENT);
 
 	useEffect(() => {
@@ -117,14 +139,23 @@ export function useAlignment(member: CongressMember): Alignment {
 			return;
 		}
 
+		const terms = { chamberTerms: JSON.parse(termsKey), currentMember };
 		let active = true;
-		getMemberVotes(bioguideId)
-			.then((memberVotes) => {
+		Promise.all([getMemberVotes(bioguideId), getCosponsorships(bioguideId)])
+			.then(([memberVotes, cosponsorships]) => {
 				if (!active) return;
+
+				const statedOn = (billId: string): StatedPosition | undefined => {
+					const sponsored = cosponsorships.sponsored.find((s) => s.billId === billId);
+					if (sponsored) return { role: 'sponsor', date: sponsored.date, withdrawnDate: null };
+					const cosponsored = cosponsorships.cosponsored.find((c) => c.billId === billId);
+					return cosponsored && { role: 'cosponsor', date: cosponsored.date, withdrawnDate: cosponsored.withdrawnDate };
+				};
 
 				const entries: AlignmentEntry[] = voteLog.map((userVote) => {
 					const bill = votedBills.find((b) => b.id === userVote.billId);
-					const base = { billId: userVote.billId, bill, userVote: userVote.vote };
+					const stated = statedOn(userVote.billId);
+					const base = { billId: userVote.billId, bill, userVote: userVote.vote, stated };
 					const recorded = memberVotes.find((v) => v.billId === userVote.billId)?.vote;
 
 					if (recorded === 'Yea' || recorded === 'Nay') {
@@ -132,6 +163,11 @@ export function useAlignment(member: CongressMember): Alignment {
 					}
 					if (recorded === 'Not Voting') return { ...base, kind: 'missed', position: null, matched: null };
 					if (recorded === 'Present') return { ...base, kind: 'present', position: null, matched: null };
+
+					// A stated position beats any chamber-wide outcome; a withdrawn cosponsorship states nothing.
+					if (stated && !stated.withdrawnDate) {
+						return { ...base, kind: 'stated', position: 'Yea', matched: agrees(userVote.vote, 'Yea') };
+					}
 
 					// No recorded position: attribute one from how the chamber disposed of the bill.
 					// Its final word wins: passage trumps an earlier failed motion.
@@ -141,7 +177,7 @@ export function useAlignment(member: CongressMember): Alignment {
 						const method = passed ?? failed;
 						if (method && method !== 'roll-call') {
 							const date = chamberDispositionDate(bill.actions, chamber);
-							if (date && servedInYear(member, chamber, new Date(date).getUTCFullYear()) !== true) {
+							if (date && servedInYear(terms, chamber, new Date(date).getUTCFullYear()) !== true) {
 								return { ...base, kind: 'notServing', position: null, matched: null };
 							}
 							const position = passed ? 'Yea' : 'Nay';
@@ -156,10 +192,11 @@ export function useAlignment(member: CongressMember): Alignment {
 				const recorded = of('recorded');
 				const unanimous = of('unanimous');
 				const missed = of('missed');
-				const attributed = [...unanimous, ...of('voice'), ...of('unrecorded')];
+				const stated = of('stated');
+				const attributed = [...stated, ...unanimous, ...of('voice'), ...of('unrecorded')];
 
 				// A counted missed vote is a non-match, so it adds to the denominator only.
-				const scored = [...recorded, ...(countUnanimous ? unanimous : [])];
+				const scored = [...recorded, ...(countStated ? stated : []), ...(countUnanimous ? unanimous : [])];
 				const scoredCount = scored.length + (countMissed ? missed.length : 0);
 				const totalCount = recorded.length + attributed.length + (countMissed ? missed.length : 0);
 
@@ -170,6 +207,7 @@ export function useAlignment(member: CongressMember): Alignment {
 					missedCount: missed.length,
 					unanimousCounted: countUnanimous ? unanimous.length : 0,
 					missedCounted: countMissed ? missed.length : 0,
+					statedCounted: countStated ? stated.length : 0,
 					totalScore: percent(hits(recorded) + hits(attributed), totalCount),
 					totalCount,
 					entries,
@@ -180,7 +218,7 @@ export function useAlignment(member: CongressMember): Alignment {
 		return () => {
 			active = false;
 		};
-	}, [member, bioguideId, voteLog, votedBills, chamber, countUnanimous, countMissed]);
+	}, [termsKey, currentMember, bioguideId, voteLog, votedBills, chamber, countUnanimous, countMissed, countStated]);
 
 	return alignment;
 }

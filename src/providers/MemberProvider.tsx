@@ -24,7 +24,7 @@ export const MemberProvider = ({ children }: { children: ReactNode }) => {
 	const representatives = useRef<CongressMember[]>([] as CongressMember[]);
 	const [senators, setSenators] = useState<CongressMember[]>([]);
 	const [houseReps, setHouseReps] = useState<CongressMember[]>([]);
-	const [chamber, setChamber] = useState('house');
+	const [chamber, setChamber] = useState('');
 	const [pastView, setPastView] = useState<PastView>('none');
 	const { user } = useAuthInfo();
 	const userId = user.id;
