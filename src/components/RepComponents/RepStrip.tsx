@@ -11,18 +11,20 @@ import { RepProfileModal } from './RepProfile';
  * score's threshold color; a full gray ring means "nothing to compare yet".
  */
 const RepBubble = ({ member, onOpen }: { member: CongressMember; onOpen: (member: CongressMember) => void }) => {
-	const bioguideId = member.bioguideId ?? member.id;
-	const chamber = member.area === 'US House' ? 'House' : 'Senate';
-	const { score, comparedCount, missedCount } = useAlignment(bioguideId, chamber);
+	const { score, comparedCount, missedCount, unanimousCounted, missedCounted } = useAlignment(member);
 
 	const ringBackground = alignmentRing(score);
-	const missedNote = missedCount > 0 ? `; missed ${missedCount} vote${missedCount === 1 ? '' : 's'}` : '';
-	// The inferred (unrecorded-votes) score is deliberately NOT in the tooltip —
-	// it's disclosed by clicking the score on the rep's card.
+	const missedNote =
+		missedCount > 0 && missedCounted === 0 ? `; missed ${missedCount} vote${missedCount === 1 ? '' : 's'}` : '';
+	// Say what's in the number, like the rep card does. The all-votes total lives in the full profile.
+	const includes = [unanimousCounted > 0 && 'includes unanimous consent', missedCounted > 0 && 'counts missed votes']
+		.filter(Boolean)
+		.map((part) => `, ${part}`)
+		.join('');
 	const label =
 		score === null
-			? `${member.name} — no shared roll-call votes yet${missedNote}`
-			: `${member.name} — ${Math.round(score)}% aligned across ${comparedCount} shared vote${comparedCount === 1 ? '' : 's'}${missedNote}`;
+			? `${member.name} — no shared votes yet${missedNote}`
+			: `${member.name} — ${Math.round(score)}% aligned across ${comparedCount} vote${comparedCount === 1 ? '' : 's'}${includes}${missedNote}`;
 	const lastName = member.lastName ?? member.name.split(' ').pop();
 
 	return (

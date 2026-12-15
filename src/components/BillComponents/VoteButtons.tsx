@@ -37,7 +37,7 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 	const { user } = useAuthInfo();
 	const { houseReps, senators } = useDisplayMember();
 	const { id } = user;
-	const { voteLog, setVoteLog, setVotedOnThisBill, activeBillTab } = useDisplayBills();
+	const { voteLog, setVoteLog, setVotedOnThisBill } = useDisplayBills();
 	// Votes reference the canonical Bill.id ("119-hr-1") — the DB enforces this
 	// with a foreign key, so any other format is rejected.
 	const billId = bill.id;
@@ -61,6 +61,18 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 			setNewActionsSinceVoted(userVoteDate < latestActionDateOnBill);
 		}
 	}, [userVoteDate, latestActionDateOnBill]);
+
+	const handleVoteError = (error: unknown) => {
+		// Expired/invalid JWT: the stored session is stale — clear it and send
+		// the user to sign back in instead of silently dropping their vote.
+		if (error instanceof Error && error.message === 'session_expired') {
+			alert('Your session has expired — please sign in again to vote.');
+			clearLocalUserData();
+			window.location.href = '/Home';
+			return;
+		}
+		console.error('Error recording vote:', error);
+	};
 
 	// repVotes carry only canonical values — normalization happens once, at the
 	// XML parse boundary (parser-utils.normalizeRollCallVote).
@@ -89,15 +101,21 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 				console.error('Unexpected data format from getVoteLog:', voteLog);
 			}
 		} catch (error) {
-			// Expired/invalid JWT: the stored session is stale — clear it and send
-			// the user to sign back in instead of silently dropping their vote.
-			if (error instanceof Error && error.message === 'session_expired') {
-				alert('Your session has expired — please sign in again to vote.');
-				clearLocalUserData();
-				window.location.href = '/Home';
-				return;
-			}
-			console.error('Error recording vote:', error);
+			handleVoteError(error);
+		}
+	};
+
+	// Changing a vote only rewrites the user's own row (the backend upserts on user + bill).
+	// The reps' recorded positions don't depend on it, so there's no roll call to refetch.
+	const changeVote = async (vote: 'Yes' | 'No') => {
+		const date = new Date();
+		try {
+			await Requests.addVote(billId, vote, date);
+			setVoteLog((prev) =>
+				prev.map((entry) => (entry.userId === id && entry.billId === billId ? { ...entry, vote, date } : entry))
+			);
+		} catch (error) {
+			handleVoteError(error);
 		}
 	};
 
@@ -112,6 +130,10 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 	};
 
 	const castVote = async (vote: 'Yes' | 'No') => {
+		if (recordedVoteOnBill) {
+			if (recordedVoteOnBill.vote !== vote) await changeVote(vote);
+			return;
+		}
 		let allRepVotes: { bioguideId: string; vote: CanonicalRollCallVote }[] = [];
 		if (!userHasBillVote) {
 			const rollCallActions = bill.actions.filter((action) => action.recordedVotes?.length > 0);
@@ -213,28 +235,30 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 		}
 	};
 
+	const currentVote = recordedVoteOnBill?.vote;
+
 	return (
 		<div className='vote-container'>
-			{activeBillTab !== 'voted-bills' && (
-				<div
-					className={`vote-buttons${highlight ? ' needs-action' : ''}`}
-					title={highlight ? 'Still to do: vote on this bill' : undefined}>
-					<VoteButton
-						onClick={() => handleVote('Yes')}
-						voteValue='Yes'
-					/>
+			<div
+				className={`vote-buttons${highlight ? ' needs-action' : ''}${isSubmitting ? ' is-submitting' : ''}`}
+				title={highlight ? 'Still to do: vote on this bill' : undefined}>
+				<VoteButton
+					onClick={() => handleVote('Yes')}
+					voteValue='Yes'
+					selected={currentVote ? currentVote === 'Yes' : undefined}
+				/>
 
-					<VoteButton
-						onClick={() => handleVote('No')}
-						voteValue='No'
-					/>
-				</div>
-			)}
+				<VoteButton
+					onClick={() => handleVote('No')}
+					voteValue='No'
+					selected={currentVote ? currentVote === 'No' : undefined}
+				/>
+			</div>
 			<div className='bill-status'>
 				{recordedVoteOnBill
 					? newActionsSinceVoted
-						? `New actions since your last vote. Would you like to change vote?`
-						: `You Voted ${recordedVoteOnBill?.vote}`
+						? `New actions since you voted ${currentVote}. Tap the other to change it.`
+						: `You voted ${currentVote}`
 					: 'Needs Vote'}
 			</div>
 		</div>

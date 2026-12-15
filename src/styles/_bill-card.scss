@@ -495,3 +495,26 @@
 	letter-spacing: 0.04em;
 	opacity: 0.7;
 }
+
+// After voting: the choice stays bright, the other dims and changes the vote when tapped.
+.vote-button-icon {
+	cursor: pointer;
+
+	&.is-other {
+		opacity: 0.35;
+		transition: opacity 0.15s;
+
+		&:hover {
+			opacity: 0.8;
+		}
+	}
+
+	&.is-selected {
+		cursor: default;
+	}
+}
+
+.vote-buttons.is-submitting {
+	pointer-events: none;
+	opacity: 0.6;
+}

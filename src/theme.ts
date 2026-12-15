@@ -4,6 +4,8 @@
  * keys the dark tokens on. index.html applies it before first paint so there's no flash;
  * keep that inline script's logic in step with resolve() below.
  */
+import { ALIGNMENT_PREFS_KEY } from './hooks/useAlignmentPrefs';
+
 export type ThemeChoice = 'light' | 'dark' | 'auto';
 
 export const THEME_KEY = 'theme';
@@ -33,9 +35,12 @@ export const initTheme = () => {
 	deviceQuery().addEventListener('change', () => getThemeChoice() === 'auto' && apply());
 };
 
-/** Signing out wipes the device's Delegator data, except the theme. */
+// Display settings, not personal data, so they outlive sign-out.
+const KEPT_KEYS = [THEME_KEY, ALIGNMENT_PREFS_KEY];
+
+/** Signing out wipes the device's Delegator data, except display settings. */
 export const clearLocalUserData = () => {
-	const theme = localStorage.getItem(THEME_KEY);
+	const kept = KEPT_KEYS.map((key) => [key, localStorage.getItem(key)] as const);
 	localStorage.clear();
-	if (theme) localStorage.setItem(THEME_KEY, theme);
+	kept.forEach(([key, value]) => value !== null && localStorage.setItem(key, value));
 };

@@ -5,11 +5,12 @@ import type { CongressMember } from '../../types';
 import { useAlignment, alignmentColor } from '../../hooks/useAlignment';
 import { RepDonors } from './RepDonors';
 import { repRoleLine } from '../../utils/rep-utils';
+import { AlignmentBreakdown } from './AlignmentBreakdown';
 
 /** The alignment bar and its one-line reading, shared by the card and the profile. */
 export const AlignmentMeter = ({ score, comparedCount }: { score: number | null; comparedCount?: number }) =>
 	score === null ? (
-		<p className='rep-alignment_empty'>No shared roll-call votes with you yet.</p>
+		<p className='rep-alignment_empty'>No shared votes with you yet.</p>
 	) : (
 		<div className='rep-alignment'>
 			<div className='alignment-bar'>
@@ -41,7 +42,8 @@ export const RepProfileModal = ({
 }) => {
 	const bioguideId = member.bioguideId ?? member.id;
 	const chamber = member.area === 'US House' ? 'House' : 'Senate';
-	const { score, comparedCount, missedCount, inferredScore, inferredCount } = useAlignment(bioguideId, chamber);
+	const alignment = useAlignment(member);
+	const { score, comparedCount, missedCount, missedCounted } = alignment;
 
 	useEffect(() => {
 		const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -121,19 +123,15 @@ export const RepProfileModal = ({
 						score={score}
 						comparedCount={comparedCount}
 					/>
-					{missedCount > 0 && (
+					{missedCount > 0 && missedCounted === 0 && (
 						<p className='rep-profile_note'>
-							Missed {missedCount} vote{missedCount === 1 ? '' : 's'} on bills you voted on. Missed votes don't count
-							against the score.
+							Missed {missedCount} vote{missedCount === 1 ? '' : 's'} on bills you voted on, not counted in the score.
 						</p>
 					)}
-					<p className='rep-profile_note'>
-						{inferredScore !== null
-							? `On bills the ${chamber} passed or failed without recording individual votes: ${Math.round(inferredScore)}% aligned across ${inferredCount}. `
-							: `No bills you voted on were passed or failed by the ${chamber} without a recorded vote. `}
-						Those votes count as Yes from every member when the bill passed and No when it failed, so this is an
-						estimate, kept apart from the score above.
-					</p>
+					<AlignmentBreakdown
+						alignment={alignment}
+						chamber={chamber}
+					/>
 				</section>
 
 				<section className='rep-profile_section'>

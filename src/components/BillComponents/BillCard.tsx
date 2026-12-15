@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import DOMPurify from 'dompurify';
-import { useDisplayBills } from '../../providers/BillProvider';
 import type { Bill } from '../../types';
-import { VoteButton } from './VoteButton';
 import { VoteButtons } from './VoteButtons';
 import { ComButton } from './ComButton';
 import { FollowButton } from './FollowButton';
@@ -32,7 +30,6 @@ export const BillCard = ({
 	onClick?: () => void | number;
 	needs?: { vote: boolean; message: boolean }; // Pending Actions: highlight what's still to do
 }) => {
-	const { activeBillTab, voteLog } = useDisplayBills();
 	const [textLink, setTextLink] = useState<string>('');
 	const [searchedForLink, setSearchedForLink] = useState<boolean>(false);
 	const userString = localStorage.getItem('user');
@@ -47,8 +44,6 @@ export const BillCard = ({
 	const [translateError, setTranslateError] = useState<string | null>(null);
 	const [chatOpen, setChatOpen] = useState(false);
 	const [commentCount, setCommentCount] = useState(bill.commentCount ?? 0);
-	const vote = voteLog.find((vote) => vote.billId === bill.id);
-	const voteCast = vote?.vote;
 
 	// Measure the slide area so each column is exactly one card-width "page",
 	// turning overflowing content into horizontally-scrollable slides (no vertical scroll).
@@ -171,15 +166,12 @@ export const BillCard = ({
 							className='bill-card_sign-in-link'>
 							Sign in to Vote
 						</Link>
-					) : activeBillTab === 'discover-bills' || (activeBillTab === 'pending-actions' && !voteCast) ? (
+					) : (
+						// Every tab: before voting, both buttons; after, the choice is marked and the other changes it.
 						<VoteButtons
 							bill={bill}
 							highlight={needs?.vote}
 						/>
-					) : (
-						<div>
-							<VoteButton voteValue={voteCast ?? ''} />
-						</div>
 					)}
 				</div>
 				<div className='bill-header_bottom'>{!hasSummary ? <b>{bill.title}</b> : ''}</div>

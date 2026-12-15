@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Requests } from '../api';
 import { useDisplayBills } from '../providers/BillProvider';
-import { chamberPassage, chamberFailure } from '../utils/passage-utils';
-import type { MemberVote } from '../types';
+import { chamberPassage, chamberFailure, chamberDispositionDate } from '../utils/passage-utils';
+import { servedInYear } from '../utils/rep-utils';
+import { useAlignmentPrefs } from './useAlignmentPrefs';
+import type { Bill, CongressMember, MemberVote } from '../types';
 
 /**
  * One member-vote-log fetch per bioguideId per session — RepCard and RepStrip
@@ -25,21 +27,47 @@ export const invalidateMemberVotes = (bioguideId: string) => {
 	memberVotesCache.delete(bioguideId);
 };
 
+/**
+ * Where the member stands on one bill the user voted on:
+ *  - recorded   → a roll call recorded their Yea/Nay
+ *  - unanimous  → the chamber acted by unanimous consent: no member objected
+ *  - voice      → the chamber acted by voice vote: no individual record
+ *  - unrecorded → the chamber acted, but the record names no method
+ *  - missed     → a roll call happened and they didn't vote
+ *  - present    → they voted "Present"
+ *  - notServing → the chamber acted without a roll call when they weren't in it (or the record
+ *                 can't tell), so the chamber's outcome isn't theirs
+ *  - none       → their chamber hasn't voted on it
+ */
+export type AlignmentKind =
+	'recorded' | 'unanimous' | 'voice' | 'unrecorded' | 'missed' | 'present' | 'notServing' | 'none';
+
+export type AlignmentEntry = {
+	billId: string;
+	bill?: Bill;
+	userVote: 'Yes' | 'No';
+	kind: AlignmentKind;
+	/** Recorded, or attributed from how the chamber disposed of the bill; null when there's no position. */
+	position: 'Yea' | 'Nay' | null;
+	/** null when there's no position to compare. */
+	matched: boolean | null;
+};
+
 export type Alignment = {
-	/** 0–100, or null when there's nothing to compare yet (no comparable roll calls). */
+	/** 0–100 over recorded votes, plus unanimous consent and missed votes when the reader's
+	 *  settings count them. null when there's nothing to compare yet. */
 	score: number | null;
-	/** Overlapping votes where the member took a side (Yea/Nay) — the score's denominator. */
 	comparedCount: number;
 	matchedCount: number;
-	/** Overlapping votes the member missed ("Not Voting") — accounted, but excluded
-	 *  from the score: absence is not disagreement. */
 	missedCount: number;
-	/** SEPARATE score over bills the member's chamber disposed of WITHOUT a roll
-	 *  call: unrecorded passage attributes an inferred Yea to every member,
-	 *  unrecorded failure an inferred Nay — the onus for transparency is on the
-	 *  member to demand a roll call. Kept apart from `score` (recorded data only). */
-	inferredScore: number | null;
-	inferredCount: number;
+	/** How many unanimous-consent / missed bills went into `score` (0 when the setting is off). */
+	unanimousCounted: number;
+	missedCounted: number;
+	/** Every bill the chamber acted on: recorded votes plus positions attributed from unanimous
+	 *  consent, voice votes and unrecorded actions (missed votes per the setting). An estimate. */
+	totalScore: number | null;
+	totalCount: number;
+	entries: AlignmentEntry[];
 };
 
 /** Threshold color scale shared by the alignment bar and the rep-strip ring. */
@@ -54,22 +82,33 @@ export const alignmentColor = (score: number | null): string => {
 export const alignmentRing = (score: number | null): string =>
 	score === null ? alignmentColor(null) : `conic-gradient(${alignmentColor(score)} ${score}%, var(--track) 0)`;
 
-/**
- * How often this member's recorded votes agree with the user's votes on the
- * same bills. `score` is null (not 0) when no bills overlap — "no data" and
- * "0% aligned" are different states and must render differently.
- */
 const EMPTY_ALIGNMENT: Alignment = {
 	score: null,
 	comparedCount: 0,
 	matchedCount: 0,
 	missedCount: 0,
-	inferredScore: null,
-	inferredCount: 0,
+	unanimousCounted: 0,
+	missedCounted: 0,
+	totalScore: null,
+	totalCount: 0,
+	entries: [],
 };
 
-export function useAlignment(bioguideId: string, chamber?: 'House' | 'Senate'): Alignment {
+const agrees = (userVote: 'Yes' | 'No', position: 'Yea' | 'Nay') =>
+	(userVote === 'Yes' && position === 'Yea') || (userVote === 'No' && position === 'Nay');
+
+const percent = (matched: number, count: number) => (count === 0 ? null : (matched / count) * 100);
+
+/**
+ * How often this member's votes agree with the user's votes on the same bills.
+ * `score` is null (not 0) when nothing overlaps — "no data" and "0% aligned" are
+ * different states and must render differently.
+ */
+export function useAlignment(member: CongressMember): Alignment {
+	const bioguideId = member.bioguideId ?? member.id;
+	const chamber = member.area === 'US House' ? 'House' : 'Senate';
 	const { voteLog, votedBills } = useDisplayBills();
+	const { countUnanimous, countMissed } = useAlignmentPrefs();
 	const [alignment, setAlignment] = useState<Alignment>(EMPTY_ALIGNMENT);
 
 	useEffect(() => {
@@ -83,59 +122,57 @@ export function useAlignment(bioguideId: string, chamber?: 'House' | 'Senate'): 
 			.then((memberVotes) => {
 				if (!active) return;
 
-				// Bucket the member's position on each bill the user voted on:
-				// Yea/Nay are comparable (they took a side), "Not Voting" is a missed
-				// vote we account for separately, "Present" is neither and counts nowhere.
-				const memberVoteFor = (userVote: { billId: string }) =>
-					memberVotes.find((v) => v.billId === userVote.billId);
+				const entries: AlignmentEntry[] = voteLog.map((userVote) => {
+					const bill = votedBills.find((b) => b.id === userVote.billId);
+					const base = { billId: userVote.billId, bill, userVote: userVote.vote };
+					const recorded = memberVotes.find((v) => v.billId === userVote.billId)?.vote;
 
-				const comparable = voteLog.filter((userVote) => {
-					const vote = memberVoteFor(userVote)?.vote;
-					return vote === 'Yea' || vote === 'Nay';
-				});
-				const matched = comparable.filter((userVote) => {
-					const memberVote = memberVoteFor(userVote);
-					return (
-						(userVote.vote === 'Yes' && memberVote?.vote === 'Yea') ||
-						(userVote.vote === 'No' && memberVote?.vote === 'Nay')
-					);
-				});
-				const missed = voteLog.filter((userVote) => memberVoteFor(userVote)?.vote === 'Not Voting');
+					if (recorded === 'Yea' || recorded === 'Nay') {
+						return { ...base, kind: 'recorded', position: recorded, matched: agrees(userVote.vote, recorded) };
+					}
+					if (recorded === 'Not Voting') return { ...base, kind: 'missed', position: null, matched: null };
+					if (recorded === 'Present') return { ...base, kind: 'present', position: null, matched: null };
 
-				// Inference: user-voted bills where this member has NO recorded position
-				// AND their chamber disposed of the bill without a roll call. Unrecorded
-				// passage attributes an inferred Yea; unrecorded failure an inferred Nay.
-				let inferredCount = 0;
-				let inferredMatched = 0;
-				if (chamber) {
-					for (const userVote of voteLog) {
-						if (memberVoteFor(userVote)) continue; // recorded data wins; no inference needed
-						const bill = votedBills.find((b) => b.id === userVote.billId);
-						if (!bill) continue;
-
-						// The chamber's FINAL word wins: passage trumps an earlier failed motion.
+					// No recorded position: attribute one from how the chamber disposed of the bill.
+					// Its final word wins: passage trumps an earlier failed motion.
+					if (bill) {
 						const passed = chamberPassage(bill.actions, chamber);
 						const failed = passed === null ? chamberFailure(bill.actions, chamber) : null;
-						let inferredVote: 'Yea' | 'Nay';
-						if (passed && passed !== 'roll-call') inferredVote = 'Yea';
-						else if (failed && failed !== 'roll-call') inferredVote = 'Nay';
-						else continue; // no unrecorded disposition in this chamber
-
-						inferredCount++;
-						if ((userVote.vote === 'Yes' && inferredVote === 'Yea') || (userVote.vote === 'No' && inferredVote === 'Nay')) {
-							inferredMatched++;
+						const method = passed ?? failed;
+						if (method && method !== 'roll-call') {
+							const date = chamberDispositionDate(bill.actions, chamber);
+							if (date && servedInYear(member, chamber, new Date(date).getUTCFullYear()) !== true) {
+								return { ...base, kind: 'notServing', position: null, matched: null };
+							}
+							const position = passed ? 'Yea' : 'Nay';
+							return { ...base, kind: method, position, matched: agrees(userVote.vote, position) };
 						}
 					}
-				}
+					return { ...base, kind: 'none', position: null, matched: null };
+				});
+
+				const of = (kind: AlignmentKind) => entries.filter((entry) => entry.kind === kind);
+				const hits = (list: AlignmentEntry[]) => list.filter((entry) => entry.matched).length;
+				const recorded = of('recorded');
+				const unanimous = of('unanimous');
+				const missed = of('missed');
+				const attributed = [...unanimous, ...of('voice'), ...of('unrecorded')];
+
+				// A counted missed vote is a non-match, so it adds to the denominator only.
+				const scored = [...recorded, ...(countUnanimous ? unanimous : [])];
+				const scoredCount = scored.length + (countMissed ? missed.length : 0);
+				const totalCount = recorded.length + attributed.length + (countMissed ? missed.length : 0);
 
 				setAlignment({
-					// Guard the 0/0 case: nothing comparable → null, never NaN.
-					score: comparable.length === 0 ? null : (matched.length / comparable.length) * 100,
-					comparedCount: comparable.length,
-					matchedCount: matched.length,
+					score: percent(hits(scored), scoredCount),
+					comparedCount: scoredCount,
+					matchedCount: hits(scored),
 					missedCount: missed.length,
-					inferredScore: inferredCount === 0 ? null : (inferredMatched / inferredCount) * 100,
-					inferredCount,
+					unanimousCounted: countUnanimous ? unanimous.length : 0,
+					missedCounted: countMissed ? missed.length : 0,
+					totalScore: percent(hits(recorded) + hits(attributed), totalCount),
+					totalCount,
+					entries,
 				});
 			})
 			.catch((err) => console.error('Failed to compute alignment:', err));
@@ -143,7 +180,7 @@ export function useAlignment(bioguideId: string, chamber?: 'House' | 'Senate'): 
 		return () => {
 			active = false;
 		};
-	}, [bioguideId, voteLog, votedBills, chamber]);
+	}, [member, bioguideId, voteLog, votedBills, chamber, countUnanimous, countMissed]);
 
 	return alignment;
 }

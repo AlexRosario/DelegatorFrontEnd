@@ -151,6 +151,17 @@ export type FieldOffice = {
 	city: string;
 };
 
+// One continuous span in a chamber (backend merges consecutive Congresses). Years only:
+// congress.gov gives no exact dates. endYear can be set for a sitting appointee, so use
+// currentMember, not endYear, to tell whether someone is in office now.
+export type ChamberTerm = {
+	chamber: 'House' | 'Senate';
+	startYear: number;
+	endYear: number | null;
+	startCongress: number;
+	endCongress: number;
+};
+
 export type CongressMember = {
 	addressInformation: AddressInformation;
 	area: 'US House' | 'US Senate';
@@ -178,6 +189,8 @@ export type CongressMember = {
 	sponsoredLegislation: LegislationInfo;
 	state: string;
 	terms: Term[];
+	/** Oldest first; null until the backend has filled it (treat as unknown). */
+	chamberTerms?: ChamberTerm[] | null;
 	updateDate: string; // ISO date string
 	url: string;
 };

@@ -347,3 +347,80 @@
 .district-history-intro {
 	font-weight: 600;
 }
+
+.rep-card_includes {
+	font-size: 0.75rem;
+	color: var(--muted);
+}
+
+// Full profile: the reader's score settings and the bills behind the score.
+.alignment-prefs {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	margin: 12px 0 4px;
+
+	label {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		cursor: pointer;
+	}
+
+	.rep-profile_note {
+		margin-top: 0;
+	}
+}
+
+.alignment-group {
+	margin-top: 10px;
+	border: 1px solid var(--hairline);
+	border-radius: 8px;
+
+	summary {
+		display: flex;
+		justify-content: space-between;
+		gap: 12px;
+		padding: 8px 12px;
+		cursor: pointer;
+	}
+
+	ul {
+		margin: 0;
+		padding: 0 12px 8px;
+		list-style: none;
+	}
+
+	li {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		gap: 4px 12px;
+		padding: 6px 0;
+		border-top: 1px solid var(--hairline);
+	}
+}
+
+.alignment-group_counted {
+	font-size: 0.75rem;
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+.alignment-group_bill {
+	flex: 1 1 260px;
+	min-width: 0;
+}
+
+.alignment-group_votes {
+	white-space: nowrap;
+	color: var(--muted);
+
+	.match {
+		color: #4caf50;
+	}
+
+	.mismatch {
+		color: #f44336;
+	}
+}

@@ -8,9 +8,10 @@ import { repRoleLine } from '../../utils/rep-utils';
 // The essentials only; donors, the alignment details and the biography link live in the
 // full profile (RepProfileModal). `tenure` marks a past rep: shown under the role, card dimmed.
 export const RepCard = ({ member, tenure }: { member: CongressMember; tenure?: ReactNode }) => {
-	const bioguideId = member.bioguideId ?? member.id;
 	const chamber = member.area === 'US House' ? 'House' : 'Senate';
-	const { score } = useAlignment(bioguideId, chamber);
+	const { score, unanimousCounted, missedCounted } = useAlignment(member);
+	// Say what's in the number, so a screenshot of it can't pass for recorded votes only.
+	const includes = [unanimousCounted > 0 && 'includes unanimous consent', missedCounted > 0 && 'counts missed votes'].filter(Boolean);
 	const [profileOpen, setProfileOpen] = useState(false);
 
 	return (
@@ -31,10 +32,11 @@ export const RepCard = ({ member, tenure }: { member: CongressMember; tenure?: R
 				{tenure}
 				<p className='rep-card_alignment'>
 					{score === null ? (
-						'No shared roll-call votes with you yet'
+						'No shared votes with you yet'
 					) : (
 						<>
 							<b>{Math.round(score)}%</b> aligned with you
+							{includes.length > 0 && <span className='rep-card_includes'> · {includes.join(' · ')}</span>}
 						</>
 					)}
 				</p>

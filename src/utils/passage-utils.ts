@@ -80,3 +80,11 @@ export function chamberFailure(actions: Actions[] | undefined, chamber: 'House' 
 	if (!failure) return null;
 	return methodFromText(failure.text);
 }
+
+/** Date of the chamber's final word on the bill (passage, else failure), from the canonical LOC markers. */
+export function chamberDispositionDate(actions: Actions[] | undefined, chamber: 'House' | 'Senate'): string | null {
+	if (!Array.isArray(actions)) return null;
+	const find = (marker: string) =>
+		actions.find((action) => new RegExp(`^${marker} ${chamber}:`, 'i').test(action.text ?? ''));
+	return (find('passed/agreed to in') ?? find('failed of passage/not agreed to in'))?.actionDate ?? null;
+}
