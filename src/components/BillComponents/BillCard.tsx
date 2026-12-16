@@ -162,7 +162,7 @@ export const BillCard = ({
 					<b>{`${bill.type}${bill.number}`}</b>
 					{!user ? (
 						<Link
-							to='/Home'
+							to='/sign-in'
 							className='bill-card_sign-in-link'>
 							Sign in to Vote
 						</Link>

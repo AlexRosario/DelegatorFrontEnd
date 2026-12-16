@@ -77,7 +77,7 @@ export const ForgotPassword = () => {
 				<div className='register-head'>
 					<h2>{step === 'email' ? 'Reset your password' : 'Check your email'}</h2>
 					<Link
-						to='/home'
+						to='/sign-in'
 						className='register-back'>
 						← Back to sign in
 					</Link>

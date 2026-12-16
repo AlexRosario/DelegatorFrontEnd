@@ -55,7 +55,7 @@ export const BillChat = ({ billId, onPosted }: { billId: string; onPosted?: () =
 			if (error instanceof Error && error.message === 'session_expired') {
 				alert('Your session has expired — please sign in again to comment.');
 				clearLocalUserData();
-				window.location.href = '/Home';
+				window.location.href = '/sign-in';
 				return;
 			}
 			console.error('Failed to post comment:', error);

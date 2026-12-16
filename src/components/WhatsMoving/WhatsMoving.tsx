@@ -453,7 +453,7 @@ export const WhatsMoving = () => {
 											Create account
 										</Link>
 										<Link
-											to='/home'
+											to='/sign-in'
 											className='feed-cta'>
 											Sign in
 										</Link>

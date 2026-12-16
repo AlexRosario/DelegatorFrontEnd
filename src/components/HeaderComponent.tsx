@@ -193,7 +193,7 @@ export const Header = () => {
 						</Link>
 						{!isSignedIn && pathname === '/bills' && (
 							<Link
-								to='/home'
+								to='/sign-in'
 								className='header-sign-in'>
 								Sign in
 							</Link>

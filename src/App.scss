@@ -3,7 +3,7 @@
 // same order the sections appeared in the original single stylesheet. Add new
 // rules inside the partial that owns that component, not here.
 @use 'styles/base';
-@use 'styles/landing';
+@use 'styles/sign-in';
 @use 'styles/register';
 @use 'styles/header';
 @use 'styles/sidebar';

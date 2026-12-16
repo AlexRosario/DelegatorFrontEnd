@@ -68,7 +68,7 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 		if (error instanceof Error && error.message === 'session_expired') {
 			alert('Your session has expired — please sign in again to vote.');
 			clearLocalUserData();
-			window.location.href = '/Home';
+			window.location.href = '/sign-in';
 			return;
 		}
 		console.error('Error recording vote:', error);

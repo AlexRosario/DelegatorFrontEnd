@@ -199,7 +199,7 @@ export const Feed = () => {
 						{!isSignedIn && (
 							<>
 								<Link
-									to='/home'
+									to='/sign-in'
 									className='feed-cta feed-cta--primary'>
 									Sign in
 								</Link>

@@ -12,13 +12,13 @@ React 19 + TypeScript + Vite 7, react-router 7, MUI 7 + Emotion, SCSS, zod, reac
 - No test suite.
 
 ## Layout (`src/`)
-- `main.tsx` — providers + routes: `/` What's Moving, `/feed` the Wire, `/bills` main app (`App.tsx`), `/register`, `/home`, `/privacy`, `/terms`
+- `main.tsx` — providers + routes: `/` What's Moving, `/feed` the Wire, `/bills` main app (`App.tsx`), `/sign-in` (`/home` redirects there), `/register`, `/privacy`, `/terms`
 - `App.tsx` — bills/reps screen; `ScreenProvider` toggles `BillSection` vs `RepSection`; sidebar only when signed in
 - `api.tsx` — **all** backend calls go through the `Requests` object here
 - `config.ts` — `API_BASE_URL` from `VITE_API_URL` (defaults to localhost:8080)
 - `providers/` — `AuthProvider` (user), `BillProvider` (paged bill pools, user votes), `MemberProvider` (reps), `ScreenProvider` (current screen)
 - `components/` — grouped by feature: `BillComponents/`, `RepComponents/`, `FeedComponents/`, `WhatsMoving/`, `SideBarComponents/`
-- `auth-components/` — sign-in, register, Turnstile widget
+- `auth-components/` — sign-in page (`SignInPage`), register, Turnstile widget
 - `hooks/`, `utils/` (roll-call XML parsing), `constants/` (bill facets, policy terms), `types.ts`
 - `styles/` — SCSS partials (`_tokens.scss` holds design tokens), pulled into `App.scss`
 - `content/privacy.md`, `content/terms.md` — legal pages; bump `PRIVACY_UPDATED` / `TERMS_UPDATED` in `main.tsx` when they change
