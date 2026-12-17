@@ -14,7 +14,7 @@ We collect only what Delegator needs to work.
 | Street address, city, state, ZIP code | Finding your congressional district and your representatives; including with your message when you send one to a representative |
 | Your state and district | Showing your representatives and the totals for your area |
 | Your votes on bills | Your vote history and the anonymous totals for your state and district |
-| Topics you choose and bills you follow | Putting bills you care about first on What's Moving. Optional; change them in Settings → Your topics or with the Follow button. |
+| Topics you choose, subjects you add as dashboard cards, and bills you follow | Putting bills you care about first on What's Moving and on your dashboard. Optional; change them in Settings → Your topics, on your dashboard, or with the Follow button. |
 | Your comments | Public discussion on bills |
 | Your messages to representatives | Saving what you write; once direct delivery launches, sending it to the office you choose |
 | Confirmation that you're 13 or older, and that you live at your address | Eligibility |
@@ -35,7 +35,7 @@ We don't use advertising trackers or analytics tools, and we don't sell or rent 
 - Your email address.
 - Your street address, city or ZIP code.
 - Your messages to representatives, except to the office you send them to.
-- The topics you choose and the bills you follow.
+- The topics you choose, your dashboard cards, and the bills you follow.
 
 ## Who we share data with
 
@@ -69,7 +69,7 @@ When you sign up, we hold what you entered (your email, username, address and di
 
 If you forget your password, we email a one-time code to your account's email address, along with your username. The code works for 15 minutes, we keep only a scrambled (hashed) form of it, and we delete it once it's used or expired. Resetting your password signs you out everywhere else.
 
-- **Delete your account:** go to Settings → Delete account and enter your password. We immediately and permanently delete your account, address, email, every vote, every comment, every message, and your topics and followed bills. Vote totals that included you shrink right away.
+- **Delete your account:** go to Settings → Delete account and enter your password. We immediately and permanently delete your account, address, email, every vote, every comment, every message, and your topics, dashboard cards and followed bills. Vote totals that included you shrink right away.
 - **Get a copy of your data:** email privacy@delegatorus.org and we'll send it to you.
 - **Correct your data:** email us to fix your address or other details.
 - **Ask a question or make a request:** email privacy@delegatorus.org.

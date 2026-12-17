@@ -375,3 +375,19 @@ export type WhatsMovingResponse = {
 
 // A congress.gov policy area a reader can follow on What's Moving.
 export type Topic = { name: string; billCount: number };
+
+/** A dashboard card on a subject the reader picked (GET /me/cards). */
+export type DashboardCard = {
+	id: number;
+	kind: 'subject' | 'policyArea';
+	/** Normalized (trimmed, lowercased) for subject cards: send this to /bills?subject=, show `label`. */
+	query: string;
+	label: string;
+	position: number;
+	lastSeenAt: string | null;
+	createdAt: string;
+	/** Pending current-Congress bills that match. */
+	total: number;
+	/** Of those, the ones whose latest action is after lastSeenAt (all of them if never opened). */
+	newCount: number;
+};

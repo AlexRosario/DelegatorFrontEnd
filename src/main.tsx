@@ -9,7 +9,7 @@ import { Register } from './auth-components/Register';
 import { ForgotPassword } from './auth-components/ForgotPassword';
 import App from './App';
 import { Feed } from './components/FeedComponents/Feed';
-import { WhatsMoving } from './components/WhatsMoving/WhatsMoving';
+import { HomeRoute } from './components/Dashboard/Dashboard';
 import { Toaster } from 'react-hot-toast';
 import { PrototypeBanner } from './components/PrototypeBanner';
 import { LegalPage } from './components/LegalPage';
@@ -21,7 +21,7 @@ import { initTheme } from './theme';
 initTheme();
 
 // Bump when the matching doc changes.
-const PRIVACY_UPDATED = 'December 14, 2026';
+const PRIVACY_UPDATED = 'December 17, 2026';
 const TERMS_UPDATED = 'December 7, 2026';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -34,7 +34,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 					<Routes>
 						<Route
 							path='/'
-							element={<WhatsMoving />}
+							element={<HomeRoute />}
 						/>
 						<Route
 							path='/feed'

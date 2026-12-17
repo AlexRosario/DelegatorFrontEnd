@@ -11,6 +11,7 @@
 	z-index: 10000;
 	background-color: var(--bg);
 	transition: all 2s ease;
+	opacity: 0.9;
 }
 
 .header-container.scrolled {
@@ -40,7 +41,6 @@
 		filter: invert(100%);
 	}
 }
-
 
 // Header buttons are text/icon controls — undo the global `button` chrome
 // from index.css (inset shadow, radius, and the red :focus background).
@@ -275,7 +275,6 @@
 .content.scrolled {
 	height: 100%;
 }
-
 
 // Settings → Theme: a small Light / Dark / Auto segmented control.
 .theme-picker {

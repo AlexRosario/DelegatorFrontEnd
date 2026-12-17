@@ -2,6 +2,7 @@ import type {
 	AiSummary,
 	BillCommentRecord,
 	Cosponsorships,
+	DashboardCard,
 	DistrictHistory,
 	LocalVotes,
 	DonorSummary,
@@ -15,6 +16,17 @@ import type { BillQuery, BillFacetCounts, BillSort } from './constants/billFacet
 import { API_BASE_URL } from './config';
 import type { WireKind, WirePage, WirePlatform } from './components/FeedComponents/feedPosts';
 import { parseSenateVoteXML, parseHouseVoteXML } from './utils/parser-utils';
+
+/** POST /me/cards said no: the card already exists (`id`) or the reader is at the limit (`max`). */
+export class CardConflict extends Error {
+	constructor(
+		public reason: string,
+		public id?: number,
+		public max?: number,
+	) {
+		super(reason);
+	}
+}
 
 export const Requests = {
 	register: (
@@ -369,6 +381,10 @@ export const Requests = {
 		query?: BillQuery;
 		voted?: 'exclude' | 'only';
 		sort?: BillSort;
+		/** A congress.gov policy area, e.g. "Health" (the dashboard's topic cards). */
+		policyArea?: string;
+		/** Free-text subject for a custom card ("artificial intelligence"): whole-word match on titles, summaries and subjects. */
+		subject?: string;
 	}) => {
 		const params = new URLSearchParams({
 			congress: String(opts.congress),
@@ -380,6 +396,8 @@ export const Requests = {
 		if (opts.query?.pending) params.set('pending', 'true');
 		if (opts.sort) params.set('sort', opts.sort);
 		if (opts.voted) params.set('voted', opts.voted);
+		if (opts.policyArea) params.set('policyArea', opts.policyArea);
+		if (opts.subject) params.set('subject', opts.subject);
 		try {
 			// Cookie-authenticated when a session exists; harmless for guests.
 			let res = await fetch(`${API_BASE_URL}/bills?${params}`, { credentials: 'include' });
@@ -500,7 +518,46 @@ export const Requests = {
 	getMyContacts: async () => {
 		const res = await fetch(`${API_BASE_URL}/me/contacts`, { credentials: 'include' });
 		if (!res.ok) throw new Error(`Failed to load your messages (${res.status})`);
-		return ((await res.json()) as { contacts: { billId: string; bioguideId: string }[] }).contacts;
+		// createdAt: when the latest message for that bill and rep was sent.
+		return ((await res.json()) as { contacts: { billId: string; bioguideId: string; createdAt?: string }[] })
+			.contacts;
+	},
+	// The reader's dashboard cards on subjects they picked. Kept on the server, never on the device.
+	// null means the backend doesn't have cards yet (404), so the dashboard hides "add a card".
+	getMyCards: async (): Promise<DashboardCard[] | null> => {
+		const res = await fetch(`${API_BASE_URL}/me/cards`, { credentials: 'include' });
+		if (res.status === 404) return null;
+		if (!res.ok) throw new Error(`Failed to load your cards (${res.status})`);
+		return ((await res.json()) as { cards: DashboardCard[] }).cards;
+	},
+	addMyCard: async (card: { kind: 'subject'; query: string; label: string }) => {
+		const res = await fetch(`${API_BASE_URL}/me/cards`, {
+			method: 'POST',
+			credentials: 'include',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(card),
+		});
+		if (res.status === 409) {
+			// Already have it ({message:'duplicate', id}) or at the cap ({message:'card_limit', max}).
+			const body = (await res.json()) as { message: string; id?: number; max?: number };
+			throw new CardConflict(body.message, body.id, body.max);
+		}
+		if (!res.ok) throw new Error(`Failed to add the card (${res.status})`);
+		return (await res.json()) as DashboardCard;
+	},
+	deleteMyCard: async (id: number) => {
+		const res = await fetch(`${API_BASE_URL}/me/cards/${id}`, {
+			method: 'DELETE',
+			credentials: 'include',
+		});
+		if (!res.ok) throw new Error(`Failed to remove the card (${res.status})`);
+	},
+	markCardSeen: async (id: number) => {
+		const res = await fetch(`${API_BASE_URL}/me/cards/${id}/seen`, {
+			method: 'POST',
+			credentials: 'include',
+		});
+		if (!res.ok) throw new Error(`Failed to mark the card seen (${res.status})`);
 	},
 	getMyFollows: async () => {
 		const res = await fetch(`${API_BASE_URL}/me/follows`, { credentials: 'include' });

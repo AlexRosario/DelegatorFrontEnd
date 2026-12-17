@@ -276,7 +276,7 @@ const SourcesCredit = ({ sources }: { sources: AttentionSource[] }) => {
 
 // The chosen bill's full card, in a pop-up centered on the screen. Portaled to <body> so
 // no ancestor can clip or offset it; React context (bill/member providers) still flows through.
-const SelectedBill = ({ billId, onClose }: { billId: string; onClose: () => void }) => {
+export const SelectedBill = ({ billId, onClose }: { billId: string; onClose: () => void }) => {
 	const [bill, setBill] = useState<Bill | null>(null);
 	const [state, setState] = useState<LoadState>('loading');
 	const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -336,7 +336,12 @@ const SelectedBill = ({ billId, onClose }: { billId: string; onClose: () => void
 	);
 };
 
-export const WhatsMoving = () => {
+/*
+ * The What's Moving tabs, ranked list, Trending credit and the chosen bill's pop-up. Used by the
+ * signed-out home page (WhatsMoving) and the signed-in Dashboard; needs BillProvider and
+ * MemberProvider above it for the bill pop-up.
+ */
+export const WhatsMovingList = () => {
 	const { user } = useAuthInfo();
 	const isSignedIn = Boolean(user.username);
 	const [tab, setTab] = useState<WhatsMovingTab>('pertinent');
@@ -433,6 +438,126 @@ export const WhatsMoving = () => {
 	}, [tab, nextCursor, loadingMore, entries.length, canAutoLoad]);
 
 	return (
+		<>
+			{TABS.length > 1 && (
+				<div
+					className='feed-filters'
+					role='tablist'
+					aria-label="What's Moving">
+					<div className='feed-filters_categories'>
+						{TABS.map(([value, label]) => (
+							<button
+								key={value}
+								type='button'
+								role='tab'
+								aria-selected={tab === value}
+								className={`feed-chip${tab === value ? ' is-active' : ''}`}
+								onClick={() => setTab(value)}>
+								{label}
+							</button>
+						))}
+					</div>
+				</div>
+			)}
+
+			<div className='feed-wire-head'>
+				<span>{tab === 'pertinent' ? 'Closest to becoming law' : 'Getting attention'}</span>
+				<span>
+					{isSample
+						? 'Sample data (dev only)'
+						: DEV_AS_OF
+							? `As of ${DEV_AS_OF} (dev only)`
+							: tab === 'trending'
+								? 'This week'
+								: 'Pending bills'}
+				</span>
+			</div>
+			{tab === 'trending' && state === 'ready' && sources.length > 0 && <SourcesCredit sources={sources} />}
+
+			{state === 'loading' && <p className='feed-empty'>Loading what's moving…</p>}
+
+			{state === 'error' && (
+				<p className='feed-empty'>
+					This list couldn't be loaded.{' '}
+					<button
+						type='button'
+						className='feed-retry'
+						onClick={() => setRetryKey((k) => k + 1)}>
+						Try again
+					</button>
+				</p>
+			)}
+
+			{state === 'ready' &&
+				(entries.length ? (
+					<div
+						ref={scrollRef}
+						className='moving-scroll'
+						tabIndex={0}
+						aria-label={
+							tab === 'trending'
+								? 'Bills getting the most attention this week.'
+								: 'Pending bills, closest to becoming law first. Scroll for more.'
+						}>
+						<ol className='moving-list'>
+							{entries.map((entry, i) => (
+								<EntryRow
+									key={entry.billId}
+									entry={entry}
+									rank={entry.rank ?? i + 1}
+									isSignedIn={isSignedIn}
+									selected={selectedId === entry.billId}
+									onSelect={() => setSelectedId(selectedId === entry.billId ? null : entry.billId)}
+								/>
+							))}
+							{nextCursor && (
+								<li
+									ref={sentinelRef}
+									className='moving-more'>
+									{loadingMore ? (
+										'Loading more…'
+									) : canAutoLoad ? (
+										''
+									) : (
+										<button
+											type='button'
+											className='show-more-button'
+											onClick={() => {
+												setAutoUntil(entries.length + AUTO_LOAD_ROWS);
+												loadMore();
+											}}>
+											Show more bills
+										</button>
+									)}
+								</li>
+							)}
+						</ol>
+					</div>
+				) : tab === 'trending' ? (
+					<p className='feed-empty'>
+						Trending updates daily from Congress.gov, TV and C-SPAN coverage, and news outlets. Check back tomorrow.
+					</p>
+				) : (
+					<p className='feed-empty'>
+						No pending bills right now. <Link to='/bills'>Browse all bills</Link>
+					</p>
+				))}
+
+			{selectedId && (
+				<SelectedBill
+					billId={selectedId}
+					onClose={() => setSelectedId(null)}
+				/>
+			)}
+		</>
+	);
+};
+
+export const WhatsMoving = () => {
+	const { user } = useAuthInfo();
+	const isSignedIn = Boolean(user.username);
+
+	return (
 		<div className='feed-page'>
 			<Header />
 			<BillProvider>
@@ -473,118 +598,7 @@ export const WhatsMoving = () => {
 							</div>
 						</section>
 
-						{TABS.length > 1 && (
-							<div
-								className='feed-filters'
-								role='tablist'
-								aria-label="What's Moving">
-								<div className='feed-filters_categories'>
-									{TABS.map(([value, label]) => (
-										<button
-											key={value}
-											type='button'
-											role='tab'
-											aria-selected={tab === value}
-											className={`feed-chip${tab === value ? ' is-active' : ''}`}
-											onClick={() => setTab(value)}>
-											{label}
-										</button>
-									))}
-								</div>
-							</div>
-						)}
-
-						<div className='feed-wire-head'>
-							<span>{tab === 'pertinent' ? 'Closest to becoming law' : 'Getting attention'}</span>
-							<span>
-								{isSample
-									? 'Sample data (dev only)'
-									: DEV_AS_OF
-										? `As of ${DEV_AS_OF} (dev only)`
-										: tab === 'trending'
-											? 'This week'
-											: 'Pending bills'}
-							</span>
-						</div>
-						{tab === 'trending' && state === 'ready' && sources.length > 0 && <SourcesCredit sources={sources} />}
-
-						{state === 'loading' && <p className='feed-empty'>Loading what's moving…</p>}
-
-						{state === 'error' && (
-							<p className='feed-empty'>
-								This list couldn't be loaded.{' '}
-								<button
-									type='button'
-									className='feed-retry'
-									onClick={() => setRetryKey((k) => k + 1)}>
-									Try again
-								</button>
-							</p>
-						)}
-
-						{state === 'ready' &&
-							(entries.length ? (
-								<div
-									ref={scrollRef}
-									className='moving-scroll'
-									tabIndex={0}
-									aria-label={
-										tab === 'trending'
-											? 'Bills getting the most attention this week.'
-											: 'Pending bills, closest to becoming law first. Scroll for more.'
-									}>
-									<ol className='moving-list'>
-										{entries.map((entry, i) => (
-											<EntryRow
-												key={entry.billId}
-												entry={entry}
-												rank={entry.rank ?? i + 1}
-												isSignedIn={isSignedIn}
-												selected={selectedId === entry.billId}
-												onSelect={() => setSelectedId(selectedId === entry.billId ? null : entry.billId)}
-											/>
-										))}
-										{nextCursor && (
-											<li
-												ref={sentinelRef}
-												className='moving-more'>
-												{loadingMore ? (
-													'Loading more…'
-												) : canAutoLoad ? (
-													''
-												) : (
-													<button
-														type='button'
-														className='show-more-button'
-														onClick={() => {
-															setAutoUntil(entries.length + AUTO_LOAD_ROWS);
-															loadMore();
-														}}>
-														Show more bills
-													</button>
-												)}
-											</li>
-										)}
-									</ol>
-								</div>
-							) : tab === 'trending' ? (
-								<p className='feed-empty'>
-									Trending updates daily from Congress.gov, TV and C-SPAN coverage, and news outlets. Check back
-									tomorrow.
-								</p>
-							) : (
-								<p className='feed-empty'>
-									No pending bills right now. <Link to='/bills'>Browse all bills</Link>
-								</p>
-							))}
-
-
-						{selectedId && (
-							<SelectedBill
-								billId={selectedId}
-								onClose={() => setSelectedId(null)}
-							/>
-						)}
+						<WhatsMovingList />
 					</main>
 				</MemberProvider>
 			</BillProvider>

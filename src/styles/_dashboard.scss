@@ -1,0 +1,524 @@
+@use 'tokens' as *;
+
+/* ---- Dashboard (signed-in home): greeting, reps, cards, open card, What's Moving ---- */
+// Same newsprint look as What's Moving (_feed.scss, _whats-moving.scss), themed tokens only.
+$dash-ink: var(--ink);
+$dash-muted: var(--ink-muted);
+$dash-rule: var(--ink-rule);
+$dash-serif: Georgia, 'Times New Roman', serif;
+
+@mixin dash-label {
+	margin: 0;
+	font-size: 12px;
+	font-weight: 800;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+}
+
+// Undo the global button chrome from index.css (shadow, radius, focus background).
+@mixin plain-button {
+	&,
+	&:hover,
+	&:focus,
+	&:focus-visible {
+		margin: 0;
+		border-radius: 0;
+		box-shadow: none;
+		font: inherit;
+		color: inherit;
+		text-align: left;
+	}
+}
+
+.dash-hello {
+	padding: 2.5rem 0 1.75rem;
+
+	h1 {
+		margin: 0;
+		font-family: $dash-serif;
+		font-size: clamp(2rem, 5vw, 3rem);
+		font-weight: 900;
+		line-height: 1.1;
+	}
+
+	p {
+		margin: 0.75rem 0 0;
+		max-width: 40rem;
+		font-family: $dash-serif;
+		font-size: 1.125rem;
+		color: $dash-muted;
+	}
+}
+
+.dash-section {
+	padding: 1.75rem 0;
+	border-top: 1px solid $dash-rule;
+}
+
+.dash-section_head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem 1rem;
+
+	h2 {
+		@include dash-label;
+	}
+
+	p {
+		margin: 0.25rem 0 0;
+		font-size: 14px;
+		color: $dash-muted;
+	}
+}
+
+.dash-empty,
+.dash-hint {
+	margin: 1rem 0 0;
+	font-size: 15px;
+	color: $dash-muted;
+}
+
+/* Reps */
+.dash-reps {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 1.5rem;
+	margin: 1.25rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.dash-rep {
+	@include plain-button;
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	width: 100%;
+	padding: 0;
+	border: none;
+	background: none;
+	cursor: pointer;
+
+	&:hover .dash-rep_ring {
+		transform: scale(1.05);
+	}
+}
+
+.dash-rep_ring {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 88px;
+	height: 88px;
+	border-radius: 50%;
+	transition: transform 0.15s ease;
+
+	img {
+		width: 76px;
+		height: 76px;
+		border-radius: 50%;
+		object-fit: cover;
+		background: var(--track);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+}
+
+.dash-rep_text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.dash-rep_name {
+	font-weight: 700;
+}
+
+.dash-rep_role,
+.dash-rep_none {
+	font-size: 13px;
+	color: $dash-muted;
+}
+
+.dash-rep_score {
+	font-size: 14px;
+	color: $dash-muted;
+
+	b {
+		font-family: $dash-serif;
+		font-size: 1.75rem;
+		font-weight: 900;
+		color: $dash-ink;
+	}
+}
+
+/* Cards: squares that scale with the screen (100px–220px) and scroll sideways when they don't fit. */
+.dash-cards_controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+
+	// The open add-card form takes a full line under the heading.
+	&:has(.dash-add-form) {
+		flex-basis: 100%;
+	}
+
+	button {
+		@include plain-button;
+		display: grid;
+		place-items: center;
+		width: 44px;
+		height: 44px;
+		padding: 0;
+		border: none;
+		background: none;
+		cursor: pointer;
+	}
+}
+
+.dash-cards {
+	display: flex;
+	gap: clamp(8px, 1.6vw, 20px);
+	margin: 1.25rem 0 0;
+	padding: 0 0 0.75rem;
+	list-style: none;
+	overflow-x: auto;
+	scroll-snap-type: x mandatory;
+	scroll-behavior: smooth;
+	scrollbar-width: thin;
+
+	li {
+		flex: none;
+		width: clamp(100px, 19vw, 220px);
+		scroll-snap-align: start;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		scroll-behavior: auto;
+	}
+}
+
+.dash-card {
+	@include plain-button;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	box-sizing: border-box;
+	width: 100%;
+	aspect-ratio: 1 / 1;
+	padding: clamp(10px, 1.7vw, 20px);
+	overflow: hidden;
+	// The header's color, see-through so the page shows a little; only the fill fades, not the text.
+	border: 1px solid color-mix(in srgb, var(--ink-rule) 60%, transparent);
+	background: color-mix(in srgb, var(--bg) 70%, transparent);
+	color: $dash-ink;
+	cursor: pointer;
+	transition:
+		border-color 0.15s ease,
+		box-shadow 0.15s ease;
+
+	// plain-button resets the radius on every state, so set it on every state.
+	&,
+	&:hover,
+	&:focus,
+	&:focus-visible {
+		border-radius: 14px;
+	}
+
+	&:hover {
+		border-color: var(--ink-rule);
+		box-shadow: 0 2px 8px #00000014;
+	}
+
+	&.is-open {
+		border-color: var(--red);
+		box-shadow: inset 0 0 0 1px var(--red);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+}
+
+.dash-card--dark {
+	&,
+	&:hover,
+	&:focus {
+		border-color: $dash-ink;
+		background: $dash-ink;
+		color: var(--on-ink);
+	}
+
+	&.is-open {
+		border-color: var(--red);
+	}
+}
+
+// The past week's wins: same look as the other cards, but they're tiles, not buttons.
+.dash-card--win {
+	&,
+	&:hover {
+		border-color: color-mix(in srgb, var(--ink-rule) 60%, transparent);
+		box-shadow: none;
+		cursor: default;
+	}
+}
+
+// The two sections that open the page read as sentences, not labels.
+.dash-section--lead .dash-section_head h2 {
+	font-family: $dash-serif;
+	font-size: clamp(1.375rem, 2.6vw, 1.75rem);
+	font-weight: 900;
+	letter-spacing: normal;
+	text-transform: none;
+}
+
+.dash-card_top {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+
+.dash-card_type {
+	font-size: clamp(9px, 1vw, 11px);
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+	opacity: 0.8;
+}
+
+.dash-card_label {
+	font-size: clamp(11px, 1.35vw, 16px);
+	font-weight: 800;
+	line-height: 1.25;
+}
+
+.dash-card_count {
+	display: block;
+	font-family: $dash-serif;
+	font-size: clamp(26px, 4.2vw, 52px);
+	font-weight: 900;
+	line-height: 1;
+}
+
+.dash-card_count-label {
+	display: block;
+	margin-top: 4px;
+	font-size: clamp(11px, 1.2vw, 14px);
+	opacity: 0.85;
+}
+
+/* The open card's bills */
+.dash-open {
+	margin-top: 0.5rem;
+	padding: clamp(1rem, 3vw, 1.75rem);
+	background: var(--bg);
+
+	.dash-open_title {
+		margin: 0;
+		font-family: $dash-serif;
+		font-size: clamp(1.5rem, 3vw, 1.875rem);
+		font-weight: 900;
+		letter-spacing: normal;
+		text-transform: none;
+	}
+}
+
+.dash-actions {
+	margin: 0.75rem 0 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		padding: 1.25rem 0;
+		border-top: 1px solid $dash-rule;
+	}
+
+	h3 {
+		margin: 0.35rem 0 0;
+		font-family: $dash-serif;
+		font-size: 1.25rem;
+		line-height: 1.3;
+	}
+
+	.feed-cta {
+		margin-top: 1rem;
+	}
+}
+
+.dash-actions_kind {
+	@include dash-label;
+	color: var(--lightblue);
+}
+
+// Time matters on these two: the bill can still change, or a rep just voted the other way.
+.dash-actions_kind--moving,
+.dash-actions_kind--disagree {
+	color: var(--red);
+}
+
+.dash-actions_why {
+	margin: 0.5rem 0 0;
+	max-width: 40rem;
+	font-size: 15px;
+	color: $dash-muted;
+}
+
+.dash-rows {
+	margin: 0.75rem 0 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		border-top: 1px solid $dash-rule;
+	}
+
+	button {
+		@include plain-button;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 0.25rem 1.5rem;
+		width: 100%;
+		padding: 1rem 0;
+		border: none;
+		background: none;
+		cursor: pointer;
+
+		&:hover .dash-rows_title {
+			color: var(--red);
+		}
+	}
+}
+
+.dash-rows_title {
+	font-family: $dash-serif;
+	font-size: 1.05rem;
+}
+
+.dash-rows_meta {
+	grid-column: 1;
+	font-size: 14px;
+	color: $dash-muted;
+}
+
+.dash-rows_latest {
+	grid-column: 2;
+	grid-row: 1 / span 2;
+	font-size: 13px;
+	color: $dash-muted;
+	text-align: right;
+
+	b {
+		display: block;
+		color: $dash-ink;
+	}
+}
+
+/* What's Moving, under the cards */
+.dash-moving {
+	margin-top: 3rem;
+	padding-top: 2rem;
+	border-top: 3px solid $dash-ink;
+
+	.dash-section_head h2 {
+		font-family: $dash-serif;
+		font-size: 1.875rem;
+		font-weight: 900;
+		letter-spacing: normal;
+		text-transform: none;
+	}
+}
+
+/* Add a card: a small "+" in the cards header that opens a one-line form */
+.dash-add {
+	@include plain-button;
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	margin: 8px 8px 8px 0;
+	padding: 0;
+	border: 1.5px solid $dash-ink;
+	border-radius: 50%;
+	background: none;
+	font-size: 12px;
+	cursor: pointer;
+
+	&,
+	&:hover,
+	&:focus,
+	&:focus-visible {
+		border-radius: 50%;
+	}
+
+	&:hover:not(:disabled) {
+		background: $dash-ink;
+		color: var(--on-ink);
+	}
+
+	&:disabled {
+		opacity: 0.35;
+		cursor: default;
+	}
+}
+
+// The form's submit "+": filled so it reads as the main action next to the outlined ×.
+.dash-add--filled {
+	&,
+	&:focus {
+		background: $dash-ink;
+		color: var(--on-ink);
+	}
+}
+
+.dash-add-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	width: 100%;
+	order: 1; // under the heading, full width, when open
+
+	label {
+		@include dash-label;
+		width: 100%;
+	}
+
+	input {
+		flex: 1 1 14rem;
+		min-width: 0;
+		padding: 0.6rem 0.75rem;
+		border: 2px solid $dash-ink;
+		background: $card-bg;
+		color: $dash-ink;
+		font: inherit;
+	}
+
+	.dash-add {
+		flex: none;
+		width: 36px;
+		height: 36px;
+		margin: 0;
+		font-size: 14px;
+	}
+}
+
+.dash-remove {
+	@include plain-button;
+	padding: 0.4rem 0;
+	border: none;
+	background: none;
+	font-size: 14px;
+	color: $dash-muted;
+	text-decoration: underline;
+	cursor: pointer;
+
+	&:hover {
+		color: var(--red);
+	}
+}
