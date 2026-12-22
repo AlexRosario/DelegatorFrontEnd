@@ -111,7 +111,12 @@ export interface Vote {
 	userId: number;
 	billId: string;
 	vote: 'Yes' | 'No';
+	/** The latest vote date (an update moves it). */
 	date: Date;
+	/** When the reader first voted on the bill; absent until the backend sends it. */
+	firstVotedAt?: string;
+	/** When they last changed it; null if never. Absent until the backend sends it. */
+	revisedAt?: string | null;
 }
 
 export type AddressInformation = {

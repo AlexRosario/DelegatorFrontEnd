@@ -94,7 +94,11 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 						);
 						repVotes.forEach(({ bioguideId }) => invalidateMemberVotes(bioguideId));
 					}
-					setVoteLog([...voteLog, { userId: id, billId: billId, vote, date }]);
+					// firstVotedAt/revisedAt mirror the backend's fields so the dashboard counts this vote right away.
+					setVoteLog([
+						...voteLog,
+						{ userId: id, billId: billId, vote, date, firstVotedAt: new Date(date).toISOString(), revisedAt: null },
+					]);
 					setVotedOnThisBill(true);
 				}
 			} else {
@@ -112,7 +116,13 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 		try {
 			await Requests.addVote(billId, vote, date);
 			setVoteLog((prev) =>
-				prev.map((entry) => (entry.userId === id && entry.billId === billId ? { ...entry, vote, date } : entry))
+				prev.map((entry) =>
+					entry.userId === id && entry.billId === billId
+						? // Mark the revision only where the backend tracks them (firstVotedAt present), so a
+							// re-vote card never shows now and vanishes on reload.
+							{ ...entry, vote, date, ...(entry.firstVotedAt ? { revisedAt: date.toISOString() } : {}) }
+						: entry
+				)
 			);
 		} catch (error) {
 			handleVoteError(error);

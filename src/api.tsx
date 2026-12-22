@@ -559,6 +559,13 @@ export const Requests = {
 		});
 		if (!res.ok) throw new Error(`Failed to mark the card seen (${res.status})`);
 	},
+	// When the reader commented on which bills (no text). null until the backend serves it (404).
+	getMyComments: async () => {
+		const res = await fetch(`${API_BASE_URL}/me/comments`, { credentials: 'include' });
+		if (res.status === 404) return null;
+		if (!res.ok) throw new Error(`Failed to load your comments (${res.status})`);
+		return ((await res.json()) as { comments: { billId: string; createdAt: string }[] }).comments;
+	},
 	getMyFollows: async () => {
 		const res = await fetch(`${API_BASE_URL}/me/follows`, { credentials: 'include' });
 		if (!res.ok) throw new Error(`Failed to load followed bills (${res.status})`);

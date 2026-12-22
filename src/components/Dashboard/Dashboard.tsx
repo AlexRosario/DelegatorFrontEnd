@@ -16,7 +16,9 @@ import { repRoleLine } from '../../utils/rep-utils';
 import { RepProfileModal } from '../RepComponents/RepProfile';
 import { SelectedBill, WhatsMoving, WhatsMovingList } from '../WhatsMoving/WhatsMoving';
 import { TOPICS_SAVED_EVENT } from '../TopicsDialog';
-import { billLabel, daysSince, formatDay, greeting } from './dashboard-utils';
+import { billLabel, daysSince, formatDay, greeting, localDay } from './dashboard-utils';
+import { drawCardImage, drawDashboardImage } from './share-image';
+import { SharePreview } from './SharePreview';
 import type { Bill, CongressMember, DashboardCard } from '../../types';
 
 /*
@@ -51,8 +53,6 @@ const DISAGREEMENT_DAYS = 30;
 const MOVED_DAYS = 7;
 const WEEK_DAYS = 7;
 
-type Achievement = { id: string; count: number; label: string };
-
 type ActionItem = {
 	key: string;
 	kind: 'changed' | 'disagree' | 'moving';
@@ -62,7 +62,44 @@ type ActionItem = {
 	actionLabel: string;
 };
 
-type CardRow = { bill: Bill; yours?: string };
+/** How one of the reader's reps voted on a bill, for the record rows. */
+type RepPosition = { id: string; name: string; label: string; matched: boolean | null };
+
+type CardRow = { bill: Bill; yours?: string; reps?: RepPosition[] };
+
+// What a rep did on a bill, in words, for every kind of alignment entry.
+const positionLabel = (entry: AlignmentEntry): string => {
+	switch (entry.kind) {
+		case 'recorded':
+			return entry.position === 'Yea' ? 'Voted yes' : entry.position === 'Nay' ? 'Voted no' : 'Voted';
+		case 'unanimous':
+			return 'Passed by unanimous consent';
+		case 'voice':
+			return 'Voice vote, no names recorded';
+		case 'present':
+			return 'Voted present';
+		case 'missed':
+			return "Didn't vote";
+		case 'notServing':
+			return 'Not in office then';
+		case 'stated':
+			return entry.stated?.role === 'sponsor' ? 'Sponsored it, no floor vote' : 'Cosponsored it, no floor vote';
+		default:
+			return 'No recorded vote';
+	}
+};
+
+// Share images speak as the reader: "bills I voted on", "times my reps voted my way".
+const firstPerson = (text: string) =>
+	text
+		.replace(/\bYou\b/g, 'I')
+		.replace(/\byou\b/g, 'I')
+		.replace(/\bYour\b/g, 'My')
+		.replace(/\byour\b/g, 'my')
+		.replace(/\bneed I\b/g, 'need me');
+
+const repShortName = (member: CongressMember) =>
+	`${member.area === 'US House' ? 'Rep.' : 'Sen.'} ${member.lastName || member.name}`;
 
 type Card = {
 	id: string;
@@ -72,6 +109,10 @@ type Card = {
 	countLabel: string;
 	note: string;
 	dark?: boolean;
+	/** The past week's wins: count first, no type line. */
+	win?: boolean;
+	/** What came of it, when something did ("2 moved since you voted"). Motivation, not a score. */
+	result?: string;
 	actions?: ActionItem[];
 	rows?: CardRow[];
 	empty: string;
@@ -282,6 +323,33 @@ const AddCard = ({ onAdd }: { onAdd: (query: string) => Promise<unknown> }) => {
 	);
 };
 
+/** Bills by id, for ids the page doesn't already hold (bills you messaged about but didn't vote on or follow). */
+const useBillsById = (ids: string[], known: Bill[]) => {
+	const [fetched, setFetched] = useState<Record<string, Bill>>({});
+	const missing = useMemo(
+		() => ids.filter((id) => !known.some((b) => b.id === id) && !(id in fetched)),
+		[ids, known, fetched],
+	);
+	useEffect(() => {
+		if (missing.length === 0) return;
+		let active = true;
+		Promise.all(missing.map((id) => Requests.getBillById(id))).then((found: (Bill | null)[]) => {
+			if (!active) return;
+			setFetched((prev) => {
+				const next = { ...prev };
+				found.forEach((bill, i) => {
+					if (bill) next[missing[i]] = bill;
+				});
+				return next;
+			});
+		});
+		return () => {
+			active = false;
+		};
+	}, [missing]);
+	return useCallback((id: string) => known.find((b) => b.id === id) ?? fetched[id], [known, fetched]);
+};
+
 /** Which reps the reader messaged about which bills, and when. null while loading. */
 const useMyContacts = () => {
 	const [contacts, setContacts] = useState<Awaited<ReturnType<typeof Requests.getMyContacts>> | null>(null);
@@ -300,7 +368,25 @@ const useMyContacts = () => {
 	return contacts;
 };
 
-/** One rep in the reps row. Reports their recent recorded votes on bills the reader voted on. */
+/** When the reader commented on which bills. null while loading or before the backend serves it. */
+const useMyComments = () => {
+	const [comments, setComments] = useState<{ billId: string; createdAt: string }[] | null>(null);
+	useEffect(() => {
+		let active = true;
+		Requests.getMyComments()
+			.then((found) => active && setComments(found ?? []))
+			.catch((err) => {
+				console.error(err);
+				if (active) setComments([]);
+			});
+		return () => {
+			active = false;
+		};
+	}, []);
+	return comments;
+};
+
+/** One rep in the reps row. Reports their position on every bill the reader voted on. */
 const RepRing = ({
 	member,
 	onRecentVotes,
@@ -313,12 +399,7 @@ const RepRing = ({
 	const id = member.bioguideId ?? member.id;
 
 	useEffect(() => {
-		onRecentVotes(
-			id,
-			entries.filter(
-				(e) => e.kind === 'recorded' && e.bill && daysSince(e.bill.latestAction.actionDate) <= DISAGREEMENT_DAYS,
-			),
-		);
+		onRecentVotes(id, entries);
 	}, [id, entries, onRecentVotes]);
 
 	return (
@@ -367,15 +448,18 @@ const DashboardBody = () => {
 	const subjects = useSubjectCards(congress);
 
 	const contacts = useMyContacts();
+	const comments = useMyComments();
 	const [repVotes, setRepVotes] = useState<Record<string, AlignmentEntry[]>>({});
 	const reportRepVotes = useCallback(
 		(id: string, entries: AlignmentEntry[]) => setRepVotes((prev) => ({ ...prev, [id]: entries })),
 		[],
 	);
+	const [sharing, setSharing] = useState<{ title: string; fileName: string; make: () => Promise<Blob> } | null>(null);
 
 	const [openId, setOpenId] = useState('action');
 	// The record panel stays shut until asked for: it's a look back, not something to do.
 	const [recordOpenId, setRecordOpenId] = useState<string | null>(null);
+	const [winOpenId, setWinOpenId] = useState<string | null>(null);
 	const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
 	const rowRef = useRef<HTMLUListElement | null>(null);
 
@@ -400,7 +484,8 @@ const DashboardBody = () => {
 		// A rep's recorded vote that went the other way, while the bill is still recent.
 		for (const member of reps) {
 			for (const entry of repVotes[member.bioguideId ?? member.id] ?? []) {
-				if (!entry.bill || entry.matched !== false) continue;
+				if (entry.kind !== 'recorded' || entry.matched !== false || !entry.bill) continue;
+				if (daysSince(entry.bill.latestAction.actionDate) > DISAGREEMENT_DAYS) continue;
 				items.push({
 					key: `disagree-${member.bioguideId}-${entry.billId}`,
 					kind: 'disagree',
@@ -429,44 +514,6 @@ const DashboardBody = () => {
 		return items;
 	}, [followed, reps, repVotes, voteLog, votedBills]);
 
-	// The past week, counted from what the reader did and what happened to the bills they weighed in on.
-	// Only tiles with something in them show, so the section reads as a win, never a scorecard of zeros.
-	const achievements = useMemo(() => {
-		const thisWeek = (day: string | Date) => daysSince(day) <= WEEK_DAYS;
-		const votedThisWeek = voteLog.filter((v) => thisWeek(v.date)).length;
-		const messagedThisWeek = (contacts ?? []).filter((c) => c.createdAt && thisWeek(c.createdAt)).length;
-		const yourBillsMoved = votedBills.filter((b) => thisWeek(b.latestAction.actionDate)).length;
-		const becameLaw = votedBills.filter((b) => b.stage === 'Became Law' && thisWeek(b.latestAction.actionDate)).length;
-		const repsAgreed = Object.values(repVotes)
-			.flat()
-			.filter((e) => e.matched === true && e.bill && thisWeek(e.bill.latestAction.actionDate)).length;
-
-		const tiles: Achievement[] = [
-			{ id: 'voted', count: votedThisWeek, label: votedThisWeek === 1 ? 'bill you voted on' : 'bills you voted on' },
-			{
-				id: 'messaged',
-				count: messagedThisWeek,
-				label: messagedThisWeek === 1 ? 'message to your reps' : 'messages to your reps',
-			},
-			{
-				id: 'agreed',
-				count: repsAgreed,
-				label: repsAgreed === 1 ? 'time a rep voted your way' : 'times your reps voted your way',
-			},
-			{
-				id: 'moved',
-				count: yourBillsMoved,
-				label: yourBillsMoved === 1 ? 'bill you voted on moved' : 'bills you voted on moved',
-			},
-			{
-				id: 'law',
-				count: becameLaw,
-				label: becameLaw === 1 ? 'bill you voted on became law' : 'bills you voted on became law',
-			},
-		];
-		return tiles.filter((t) => t.count > 0);
-	}, [voteLog, contacts, votedBills, repVotes]);
-
 	const yourVote = useCallback(
 		(bill: Bill) => {
 			const vote = voteLog.find((v) => v.billId === bill.id);
@@ -474,6 +521,192 @@ const DashboardBody = () => {
 		},
 		[voteLog],
 	);
+
+	const repsOn = useCallback(
+		(billId: string): RepPosition[] =>
+			reps.flatMap((member) => {
+				const id = member.bioguideId ?? member.id;
+				const entry = repVotes[id]?.find((e) => e.billId === billId);
+				return entry ? [{ id, name: repShortName(member), label: positionLabel(entry), matched: entry.matched }] : [];
+			}),
+		[reps, repVotes],
+	);
+
+	const messagedThisWeek = useMemo(
+		() => (contacts ?? []).filter((c) => c.createdAt && daysSince(c.createdAt) <= WEEK_DAYS),
+		[contacts],
+	);
+	const messagedIds = useMemo(() => [...new Set(messagedThisWeek.map((c) => c.billId))], [messagedThisWeek]);
+	const commentedThisWeek = useMemo(
+		() => (comments ?? []).filter((c) => daysSince(c.createdAt) <= WEEK_DAYS),
+		[comments],
+	);
+	const commentedIds = useMemo(() => [...new Set(commentedThisWeek.map((c) => c.billId))], [commentedThisWeek]);
+	const lookupIds = useMemo(() => [...new Set([...messagedIds, ...commentedIds])], [messagedIds, commentedIds]);
+	const knownBills = useMemo(() => [...votedBills, ...(followed ?? [])], [votedBills, followed]);
+	const billById = useBillsById(lookupIds, knownBills);
+
+	// The past week's accomplishments. The goal is motivation: things the reader did (voted, re-voted,
+	// wrote to a rep, commented), plus bills that ended the way they voted, the payoff that makes the
+	// rest feel worth it. Each card carries a result line when something came of it. Only cards with
+	// something in them show, so the section reads as a win, never a scorecard of zeros.
+	const achievements = useMemo(() => {
+		const thisWeek = (day: string | Date) => daysSince(day) <= WEEK_DAYS;
+		const row = (bill: Bill): CardRow => ({ bill, yours: yourVote(bill), reps: repsOn(bill.id) });
+		const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+		const findVoted = (id: string) => votedBills.find((b) => b.id === id);
+		const movedAfter = (bill: Bill, day: string | Date) => localDay(bill.latestAction.actionDate) > localDay(day);
+		// "2 moved since you voted": only said when it's true, so it always reads as progress.
+		const result = (n: number, text: string) => (n > 0 ? `${n} ${text}` : undefined);
+
+		// Voted: first votes this week. Until the backend sends firstVotedAt, the latest vote date stands in.
+		const votes = voteLog.filter((v) => thisWeek(v.firstVotedAt ?? v.date));
+		const voted = votes
+			.map((v) => findVoted(v.billId))
+			.filter((b): b is Bill => !!b)
+			.sort(byLatestAction);
+		const votedMoved = votes.filter((v) => {
+			const bill = findVoted(v.billId);
+			return bill && movedAfter(bill, v.date);
+		}).length;
+
+		// Re-votes: votes changed this week, after a bill moved.
+		const revisions = voteLog.filter((v) => v.revisedAt && thisWeek(v.revisedAt));
+		const revised = revisions
+			.map((v) => findVoted(v.billId))
+			.filter((b): b is Bill => !!b)
+			.sort(byLatestAction);
+		const revisedOpen = revised.filter((b) => billStillInCongress(b.stage)).length;
+
+		const repsWritten = new Set(messagedThisWeek.map((c) => c.bioguideId)).size;
+		// One row per bill, naming the reps you wrote to about it.
+		const messagedRows: CardRow[] = messagedIds.flatMap((billId) => {
+			const bill = billById(billId);
+			if (!bill) return [];
+			const to = messagedThisWeek
+				.filter((c) => c.billId === billId)
+				.map((c): RepPosition => {
+					const member = reps.find((m) => m.bioguideId === c.bioguideId);
+					return {
+						id: c.bioguideId,
+						name: member ? repShortName(member) : 'Your rep',
+						label: `messaged ${formatDay(c.createdAt!)}`,
+						matched: null,
+					};
+				});
+			return [{ bill, yours: yourVote(bill), reps: to }];
+		});
+		const wroteMoved = messagedIds.filter((billId) => {
+			const bill = billById(billId);
+			const first = messagedThisWeek
+				.filter((c) => c.billId === billId)
+				.map((c) => c.createdAt!)
+				.sort()[0];
+			return bill && first && movedAfter(bill, first);
+		}).length;
+
+		const commentedBills = commentedIds
+			.map((id) => billById(id))
+			.filter((b): b is Bill => !!b)
+			.sort(byLatestAction);
+		const commentedMoved = commentedIds.filter((billId) => {
+			const bill = billById(billId);
+			const first = commentedThisWeek
+				.filter((c) => c.billId === billId)
+				.map((c) => c.createdAt)
+				.sort()[0];
+			return bill && first && movedAfter(bill, first);
+		}).length;
+
+		// Went your way: bills that reached an end this week the way you voted. Became law with your
+		// yes, or failed with your no. A veto isn't an end (it can be overridden), so it waits.
+		const wentYourWay = votedBills
+			.filter((b) => thisWeek(b.latestAction.actionDate))
+			.filter((b) => {
+				const vote = voteLog.find((v) => v.billId === b.id)?.vote;
+				return (b.stage === 'Became Law' && vote === 'Yes') || (b.stage === 'Failed' && vote === 'No');
+			})
+			.sort(byLatestAction);
+
+		const tile = (
+			id: string,
+			count: number,
+			one: string,
+			many: string,
+			note: string,
+			rows: CardRow[],
+			resultLine?: string,
+		): Card => ({
+			id,
+			type: 'This week',
+			label: plural(count, one, many),
+			count,
+			countLabel: plural(count, one, many),
+			note: resultLine ? `${note} ${resultLine}.` : note,
+			rows,
+			empty: 'Loading these bills…',
+			win: true,
+			result: resultLine,
+		});
+		const tiles = [
+			tile(
+				'win-voted',
+				voted.length,
+				'bill you voted on',
+				'bills you voted on',
+				'Bills you voted on for the first time in the past 7 days, and how your reps voted.',
+				voted.map(row),
+				result(votedMoved, 'moved since you voted'),
+			),
+			tile(
+				'win-revised',
+				revised.length,
+				'vote you updated',
+				'votes you updated',
+				'Bills you went back to and re-voted on in the past 7 days, after they changed.',
+				revised.map(row),
+				result(revisedOpen, 'still being decided'),
+			),
+			tile(
+				'win-wrote',
+				repsWritten,
+				'rep you wrote to',
+				'reps you wrote to',
+				'The bills you wrote to your reps about in the past 7 days.',
+				messagedRows,
+				result(wroteMoved, 'moved since you wrote'),
+			),
+			tile(
+				'win-commented',
+				commentedIds.length,
+				'bill you commented on',
+				'bills you commented on',
+				'Bills you joined the discussion on in the past 7 days.',
+				commentedBills.map(row),
+				result(commentedMoved, 'moved since you commented'),
+			),
+			tile(
+				'win-your-way',
+				wentYourWay.length,
+				'bill went your way',
+				'bills went your way',
+				'Bills that reached a final outcome in the past 7 days the way you voted: law with your yes, or failed with your no.',
+				wentYourWay.map(row),
+			),
+		];
+		return tiles.filter((t) => (t.count ?? 0) > 0);
+	}, [
+		voteLog,
+		votedBills,
+		messagedThisWeek,
+		messagedIds,
+		commentedThisWeek,
+		commentedIds,
+		billById,
+		reps,
+		yourVote,
+		repsOn,
+	]);
 
 	// What you can act on: the action card, then the categories you add (follows, topics, subjects).
 	const cards = useMemo(() => {
@@ -531,7 +764,7 @@ const DashboardBody = () => {
 			votedBills
 				.filter((b) => b.stage === stage)
 				.sort(byLatestAction)
-				.map((bill) => ({ bill, yours: yourVote(bill) }));
+				.map((bill) => ({ bill, yours: yourVote(bill), reps: repsOn(bill.id) }));
 		const passed = record('Became Law');
 		const failed = record('Failed');
 		const list: Card[] = [
@@ -541,7 +774,7 @@ const DashboardBody = () => {
 				label: 'Passed: bills you voted on',
 				count: passed.length,
 				countLabel: 'became law',
-				note: 'Bills you voted on that became law, with your vote and the latest action.',
+				note: 'Bills you voted on that became law: your vote, how each of your reps voted, and the latest action.',
 				rows: passed,
 				empty: 'None of the bills you voted on has become law yet.',
 			},
@@ -551,16 +784,17 @@ const DashboardBody = () => {
 				label: 'Failed: bills you voted on',
 				count: failed.length,
 				countLabel: 'failed',
-				note: 'Bills you voted on that failed, with your vote and the latest action.',
+				note: 'Bills you voted on that failed: your vote, how each of your reps voted, and the latest action.',
 				rows: failed,
 				empty: 'None of the bills you voted on has failed.',
 			},
 		];
 		return list;
-	}, [votedBills, yourVote]);
+	}, [votedBills, yourVote, repsOn]);
 
 	const open = cards.find((c) => c.id === openId) ?? cards[0];
 	const openRecord = recordCards.find((c) => c.id === recordOpenId) ?? null;
+	const openWin = achievements.find((c) => c.id === winOpenId) ?? null;
 	const openCard = (card: Card) => {
 		setOpenId(card.id);
 		if (card.subjectCardId && card.count) subjects.markSeen(card.subjectCardId);
@@ -588,6 +822,42 @@ const DashboardBody = () => {
 			toast.error("Couldn't remove that card. Try again.");
 		}
 	};
+	const shareCard = (card: Card) =>
+		setSharing({
+			title: 'Share this card',
+			fileName: `delegator-${card.id}.png`,
+			make: () =>
+				drawCardImage({
+					kicker: card.win ? 'My week on Delegator' : firstPerson(card.type),
+					count: card.count ?? 0,
+					// The big number says how many; the label says of what. Subject cards count what's new, so say so.
+					label: firstPerson(
+						card.win
+							? card.countLabel
+							: card.subjectCardId !== undefined
+								? `${card.label}: ${card.countLabel}`
+								: card.label,
+					),
+				}),
+		});
+	// "Following 12 bills": the week image's fallback line when nothing is on the radar yet.
+	const followingLine = () => {
+		const bills = (followed ?? []).filter((b) => billStillInCongress(b.stage)).length;
+		return bills > 0 ? `Following ${bills} ${bills === 1 ? 'bill' : 'bills'}` : undefined;
+	};
+	const shareDashboard = () =>
+		setSharing({
+			title: 'Share your week',
+			fileName: 'delegator-my-week.png',
+			make: () =>
+				drawDashboardImage({
+					wins: achievements.map((a) => ({ count: a.count ?? 0, label: firstPerson(a.countLabel) })),
+					// The categories added under "what you can take action on": topics and subject cards.
+					radar: [...(topics ?? []).map((t) => t.topic), ...(subjects.cards ?? []).map((c) => c.label)],
+					extra: followingLine(),
+				}),
+		});
+
 	const scrollCards = (direction: 1 | -1) => {
 		const row = rowRef.current;
 		if (row) row.scrollBy({ left: direction * row.clientWidth * 0.8 });
@@ -600,6 +870,12 @@ const DashboardBody = () => {
 					{greeting()}, {user.username}
 				</h1>
 				<p>Here's your week in Congress, and where you can make a difference next.</p>
+				<button
+					type='button'
+					className='feed-cta dash-share-week'
+					onClick={shareDashboard}>
+					Share your week
+				</button>
 			</section>
 
 			<section
@@ -609,16 +885,24 @@ const DashboardBody = () => {
 					<h2 id='dash-week-heading'>Here's what you accomplished this past week</h2>
 				</div>
 				{achievements.length > 0 ? (
-					<ul className='dash-cards dash-wins'>
-						{achievements.map((a) => (
-							<li key={a.id}>
-								<div className='dash-card dash-card--win'>
-									<span className='dash-card_count'>{a.count}</span>
-									<span className='dash-card_count-label'>{a.label}</span>
-								</div>
-							</li>
-						))}
-					</ul>
+					<>
+						<CardStrip
+							cards={achievements}
+							openId={openWin?.id ?? null}
+							panelId='dash-win-card'
+							label='What you accomplished this past week'
+							onOpen={(card) => setWinOpenId((prev) => (prev === card.id ? null : card.id))}
+						/>
+						{openWin && (
+							<OpenCard
+								id='dash-win-card'
+								className='dash-win-card-o'
+								card={openWin}
+								onSelectBill={setSelectedBillId}
+								onShare={shareCard}
+							/>
+						)}
+					</>
 				) : (
 					<p className='dash-empty'>A fresh week. Vote on a bill or message a rep below, and it shows up here.</p>
 				)}
@@ -665,9 +949,11 @@ const DashboardBody = () => {
 				)}
 				<OpenCard
 					id='dash-open-card'
+					className=''
 					card={open}
 					onSelectBill={setSelectedBillId}
 					onRemove={removeSubject}
+					onShare={open.actions ? undefined : shareCard}
 				/>
 			</section>
 
@@ -711,8 +997,10 @@ const DashboardBody = () => {
 				{openRecord && (
 					<OpenCard
 						id='dash-record-card'
+						className=''
 						card={openRecord}
 						onSelectBill={setSelectedBillId}
+						onShare={shareCard}
 					/>
 				)}
 			</section>
@@ -727,6 +1015,12 @@ const DashboardBody = () => {
 				<WhatsMovingList />
 			</section>
 
+			{sharing && (
+				<SharePreview
+					{...sharing}
+					onClose={() => setSharing(null)}
+				/>
+			)}
 			{selectedBillId && (
 				<SelectedBill
 					billId={selectedBillId}
@@ -761,18 +1055,28 @@ const CardStrip = ({
 			<li key={card.id}>
 				<button
 					type='button'
-					className={`dash-card${card.dark ? ' dash-card--dark' : ''}${card.id === openId ? ' is-open' : ''}`}
+					className={`dash-card${card.dark ? ' dash-card--dark' : ''}${card.win ? ' dash-card--win' : ''}${card.id === openId ? ' is-open' : ''}`}
 					aria-pressed={card.id === openId}
 					aria-controls={panelId}
 					onClick={() => onOpen(card)}>
-					<span className='dash-card_top'>
-						<span className='dash-card_type'>{card.type}</span>
-						<span className='dash-card_label'>{card.label}</span>
-					</span>
-					<span>
-						<span className='dash-card_count'>{card.count ?? '…'}</span>
-						<span className='dash-card_count-label'>{card.count === null ? 'loading' : card.countLabel}</span>
-					</span>
+					{card.win ? (
+						<>
+							<span className='dash-card_count'>{card.count}</span>
+							<span className='dash-card_count-label'>{card.countLabel}</span>
+							{card.result && <span className='dash-card_result'>{card.result}</span>}
+						</>
+					) : (
+						<>
+							<span className='dash-card_top'>
+								<span className='dash-card_type'>{card.type}</span>
+								<span className='dash-card_label'>{card.label}</span>
+							</span>
+							<span>
+								<span className='dash-card_count'>{card.count ?? '…'}</span>
+								<span className='dash-card_count-label'>{card.count === null ? 'loading' : card.countLabel}</span>
+							</span>
+						</>
+					)}
 				</button>
 			</li>
 		))}
@@ -782,14 +1086,18 @@ const CardStrip = ({
 /** The open card's contents: action items or bill rows. */
 const OpenCard = ({
 	id,
+	className,
 	card,
 	onSelectBill,
 	onRemove,
+	onShare,
 }: {
 	id: string;
+	className: string;
 	card: Card;
 	onSelectBill: (billId: string) => void;
 	onRemove?: (subjectCardId: number) => void;
+	onShare?: (card: Card) => void;
 }) => {
 	const items = card.actions ?? card.rows ?? [];
 	return (
@@ -803,14 +1111,24 @@ const OpenCard = ({
 					<h3 className='dash-open_title'>{card.label}</h3>
 					<p>{card.note}</p>
 				</div>
-				{card.subjectCardId !== undefined && onRemove && (
-					<button
-						type='button'
-						className='dash-remove'
-						onClick={() => onRemove(card.subjectCardId!)}>
-						Remove card
-					</button>
-				)}
+				<div className='dash-open_tools'>
+					{onShare && (
+						<button
+							type='button'
+							className='dash-remove'
+							onClick={() => onShare(card)}>
+							Share card
+						</button>
+					)}
+					{card.subjectCardId !== undefined && onRemove && (
+						<button
+							type='button'
+							className='dash-remove'
+							onClick={() => onRemove(card.subjectCardId!)}>
+							Remove card
+						</button>
+					)}
+				</div>
 			</div>
 			{card.actions && card.actions.length > 0 && (
 				<ol className='dash-actions'>
@@ -831,7 +1149,7 @@ const OpenCard = ({
 			)}
 			{card.rows && card.rows.length > 0 && (
 				<ul className='dash-rows'>
-					{card.rows.map(({ bill, yours }) => (
+					{card.rows.map(({ bill, yours, reps }) => (
 						<li key={bill.id}>
 							<button
 								type='button'
@@ -843,6 +1161,18 @@ const OpenCard = ({
 								<span className='dash-rows_latest'>
 									Latest action <b>{formatDay(bill.latestAction.actionDate)}</b>
 								</span>
+								{reps && reps.length > 0 && (
+									<span className='dash-rows_reps'>
+										{reps.map((r) => (
+											<span
+												key={r.id}
+												className={`dash-rows_rep${r.matched === true ? ' is-match' : r.matched === false ? ' is-differ' : ''}`}>
+												<b>{r.name}</b> {r.label}
+												{r.matched === true ? ', like you' : r.matched === false ? ', unlike you' : ''}
+											</span>
+										))}
+									</span>
+								)}
 							</button>
 						</li>
 					))}
