@@ -733,27 +733,31 @@ const DashboardBody = () => {
 				rows: following.map((bill) => ({ bill, yours: yourVote(bill) })),
 				empty: 'Follow a bill from its card and it shows up here.',
 			},
-			...(topics ?? []).map((t): Card => ({
-				id: `topic-${t.topic}`,
-				type: 'Topic',
-				label: t.topic,
-				count: t.total,
-				countLabel: t.total === 1 ? 'pending bill' : 'pending bills',
-				note: 'Pending bills, most recently moved first. Bills drop off once they pass or fail.',
-				rows: t.bills.map((bill) => ({ bill, yours: yourVote(bill) })),
-				empty: 'No pending bills in this topic right now.',
-			})),
-			...(subjects.cards ?? []).map((c): Card => ({
-				id: `subject-${c.id}`,
-				type: 'Your subject',
-				label: c.label,
-				count: c.newCount,
-				countLabel: c.newCount === 0 ? 'nothing new' : 'new since you looked',
-				note: `${c.total} pending ${c.total === 1 ? 'bill mentions' : 'bills mention'} "${c.query}" in a title, summary or subject. Most recently moved first.`,
-				rows: c.bills.map((bill) => ({ bill, yours: yourVote(bill) })),
-				empty: `No pending bills mention "${c.query}" right now. This card fills in as new ones are introduced.`,
-				subjectCardId: c.id,
-			})),
+			...(topics ?? []).map(
+				(t): Card => ({
+					id: `topic-${t.topic}`,
+					type: 'Topic',
+					label: t.topic,
+					count: t.total,
+					countLabel: t.total === 1 ? 'pending bill' : 'pending bills',
+					note: 'Pending bills, most recently moved first. Bills drop off once they pass or fail.',
+					rows: t.bills.map((bill) => ({ bill, yours: yourVote(bill) })),
+					empty: 'No pending bills in this topic right now.',
+				}),
+			),
+			...(subjects.cards ?? []).map(
+				(c): Card => ({
+					id: `subject-${c.id}`,
+					type: 'Your subject',
+					label: c.label,
+					count: c.newCount,
+					countLabel: c.newCount === 0 ? 'nothing new' : 'new since you looked',
+					note: `${c.total} pending ${c.total === 1 ? 'bill mentions' : 'bills mention'} "${c.query}" in a title, summary or subject. Most recently moved first.`,
+					rows: c.bills.map((bill) => ({ bill, yours: yourVote(bill) })),
+					empty: `No pending bills mention "${c.query}" right now. This card fills in as new ones are introduced.`,
+					subjectCardId: c.id,
+				}),
+			),
 		];
 		return list;
 	}, [actions, followed, topics, subjects.cards, yourVote]);
@@ -896,7 +900,6 @@ const DashboardBody = () => {
 						{openWin && (
 							<OpenCard
 								id='dash-win-card'
-								className='dash-win-card-o'
 								card={openWin}
 								onSelectBill={setSelectedBillId}
 								onShare={shareCard}
@@ -949,7 +952,6 @@ const DashboardBody = () => {
 				)}
 				<OpenCard
 					id='dash-open-card'
-					className=''
 					card={open}
 					onSelectBill={setSelectedBillId}
 					onRemove={removeSubject}
@@ -997,7 +999,6 @@ const DashboardBody = () => {
 				{openRecord && (
 					<OpenCard
 						id='dash-record-card'
-						className=''
 						card={openRecord}
 						onSelectBill={setSelectedBillId}
 						onShare={shareCard}
@@ -1086,14 +1087,12 @@ const CardStrip = ({
 /** The open card's contents: action items or bill rows. */
 const OpenCard = ({
 	id,
-	className,
 	card,
 	onSelectBill,
 	onRemove,
 	onShare,
 }: {
 	id: string;
-	className: string;
 	card: Card;
 	onSelectBill: (billId: string) => void;
 	onRemove?: (subjectCardId: number) => void;
