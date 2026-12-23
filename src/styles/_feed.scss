@@ -55,7 +55,6 @@ $feed-serif: Georgia, 'Times New Roman', serif;
 	color: $feed-muted;
 }
 
-
 .feed-hero_ctas {
 	display: flex;
 	flex-wrap: wrap;
@@ -375,8 +374,6 @@ $feed-serif: Georgia, 'Times New Roman', serif;
 	text-decoration: underline;
 	cursor: pointer;
 }
-
-
 
 .feed-card_footer {
 	@include feed-label;

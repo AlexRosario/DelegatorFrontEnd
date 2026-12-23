@@ -6,6 +6,34 @@ $dash-ink: var(--ink);
 $dash-muted: var(--ink-muted);
 $dash-rule: var(--ink-rule);
 $dash-serif: Georgia, 'Times New Roman', serif;
+// The selected card's border, and the accomplishment icons (ACCENT_OPTIONS in Dashboard.tsx; keep
+// both on the same option). All built from theme tokens, so each follows light and dark.
+// Option 1: app blue to app red, the long way round the hue circle (through violet, not brown).
+$accent-option-1: linear-gradient(
+	90deg,
+	var(--lightblue),
+	color-mix(in oklch longer hue, var(--lightblue) 67%, var(--red)),
+	color-mix(in oklch longer hue, var(--lightblue) 33%, var(--red)),
+	var(--red)
+);
+// Option 2: all rusty red, a clay tint into --red into a deeper shade.
+$accent-option-2: linear-gradient(
+	90deg,
+	color-mix(in oklch, var(--red) 55%, var(--surface)),
+	var(--red),
+	color-mix(in oklch, var(--red) 75%, var(--ink))
+);
+// Option 3: a short blue start that turns to rust by a third of the way, rust for the rest.
+$accent-option-3: linear-gradient(
+	90deg,
+	var(--lightblue),
+	color-mix(in oklch longer hue, var(--lightblue) 50%, var(--red)) 14%,
+	var(--red) 30%,
+	color-mix(in oklch, var(--red) 80%, var(--ink))
+);
+$selected-rainbow: $accent-option-3;
+// The glow stays the app's light blue on every option.
+$selected-glow: 0 0 10px color-mix(in srgb, var(--lightblue) 40%, transparent);
 
 @mixin dash-label {
 	margin: 0;
@@ -235,9 +263,23 @@ $dash-serif: Georgia, 'Times New Roman', serif;
 		box-shadow: 0 2px 8px #00000014;
 	}
 
+	// Selected: a rainbow border. Borders can't take gradients, so the gradient fills the border box
+	// and the card's own fill is layered over the padding box (on an opaque surface, since the fill
+	// is see-through). Works on the round cards too.
+	// A mouse click shouldn't draw the browser's focus ring (it changes how the border looks once you
+	// click away); keyboard focus still gets one.
+	&:focus:not(:focus-visible) {
+		outline: none;
+	}
+
 	&.is-open {
-		border-color: var(--red);
-		box-shadow: inset 0 0 0 1px var(--red);
+		border: 3px solid transparent;
+		background:
+			linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent), color-mix(in srgb, var(--bg) 70%, transparent))
+				padding-box,
+			linear-gradient(var(--surface), var(--surface)) padding-box,
+			$selected-rainbow border-box;
+		box-shadow: $selected-glow;
 	}
 
 	@media (prefers-reduced-motion: reduce) {
@@ -255,23 +297,129 @@ $dash-serif: Georgia, 'Times New Roman', serif;
 	}
 
 	&.is-open {
-		border-color: var(--red);
+		&,
+		&:hover,
+		&:focus {
+			// The base rules above paint the border ink on hover and focus; it must stay clear here or it
+			// hides the gradient until the pointer leaves and focus moves.
+			border-color: transparent;
+			background:
+				linear-gradient($dash-ink, $dash-ink) padding-box,
+				$selected-rainbow border-box;
+		}
 	}
 }
 
-// Accomplishments: the same card, round, with the number and label centered.
+// Accomplishments: round cards that flip. The button is only a frame; each face is the card (same
+// see-through fill and thin border as the others). Front: icon. Back, once opened: number and label.
 .dash-card.dash-card--win {
-	align-items: center;
-	justify-content: center;
-	text-align: center;
-
-	// plain-button resets the radius on every state, so set it on every state.
 	&,
 	&:hover,
 	&:focus,
-	&:focus-visible {
+	&:focus-visible,
+	&.is-open {
+		display: block;
+		padding: 0;
+		border: none;
 		border-radius: 50%;
+		background: none;
+		box-shadow: none;
+		perspective: 900px;
+		overflow: visible;
 	}
+}
+
+.dash-flip {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: 100%;
+	transform-style: preserve-3d;
+	transition: transform 0.5s ease;
+
+	.is-open > & {
+		transform: rotateY(180deg);
+	}
+
+	// Without motion, the faces swap instead of turning.
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
+}
+
+.dash-flip_face {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	box-sizing: border-box;
+	padding: 14%;
+	border: 1px solid color-mix(in srgb, var(--ink-rule) 60%, transparent);
+	border-radius: 50%;
+	background: color-mix(in srgb, var(--bg) 70%, transparent);
+	text-align: center;
+	-webkit-backface-visibility: hidden; // Safari still needs the prefix
+	backface-visibility: hidden;
+	transition: box-shadow 0.15s ease;
+
+	.dash-card--win:hover & {
+		box-shadow: 0 2px 8px #00000014;
+	}
+}
+
+.dash-flip_back {
+	transform: rotateY(180deg);
+
+	// The selected border, on the face that's showing.
+	.is-open & {
+		border: 3px solid transparent;
+		background:
+			linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent), color-mix(in srgb, var(--bg) 70%, transparent))
+				padding-box,
+			linear-gradient(var(--surface), var(--surface)) padding-box,
+			$selected-rainbow border-box;
+		box-shadow: $selected-glow;
+	}
+}
+
+// The number under the icon on the front: smaller than on the back, so the icon leads.
+.dash-card_count.dash-card_count--front {
+	margin-top: 6px;
+	font-size: clamp(10px, 1.4vw, 18px);
+}
+
+// Not done yet this week: dashed and quieter, so done ones stand out.
+.dash-card--win.is-zero .dash-flip_front {
+	border-style: dashed;
+	background: transparent;
+	color: $dash-muted;
+
+	.dash-card_icon {
+		opacity: 0.45;
+	}
+}
+
+// Accomplishment icons on the card's front: hand-drawn strokes in the selected-card pastels (WinIcons.tsx).
+.dash-card .dash-card_icon {
+	width: auto;
+	height: clamp(34px, 5vw, 70px);
+	overflow: visible; // the wobble and overdraw can step just past the grid
+
+	// The overdraw: thinner and fainter than the main line (CSS beats the stroke-width attribute).
+	.win-icon_overdraw path {
+		stroke-width: 1.5;
+		opacity: 0.6;
+	}
+}
+
+// Holds the shared SVG gradient; takes no space.
+.dash-defs {
+	position: absolute;
+	width: 0;
+	height: 0;
+	overflow: hidden;
 }
 
 // An accomplishment's result line ("2 moved since you voted"). Too small to read on the
@@ -393,11 +541,11 @@ $dash-serif: Georgia, 'Times New Roman', serif;
 	padding: 0;
 	list-style: none;
 
-	li {
+	> li {
 		border-top: 1px solid $dash-rule;
 	}
 
-	button {
+	.dash-rows_bill {
 		@include plain-button;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
@@ -436,6 +584,67 @@ $dash-serif: Georgia, 'Times New Roman', serif;
 		display: block;
 		color: $dash-ink;
 	}
+}
+
+// First vote / Changed vote, at the front of a voted bill's title.
+.dash-rows_tag {
+	display: inline-block;
+	margin-right: 0.5rem;
+	padding: 1px 8px;
+	border: 1px solid $dash-rule;
+	border-radius: 999px;
+	font-family: inherit;
+	font-size: 12px;
+	font-weight: 700;
+	vertical-align: 2px;
+	color: $dash-muted;
+
+	&.is-changed {
+		border-color: var(--lightblue);
+		color: var(--lightblue);
+	}
+}
+
+// A voted bill's history: the bill's actions with the reader's own votes marked in.
+.dash-history_toggle {
+	@include plain-button;
+	margin: -0.5rem 0 0.75rem;
+	padding: 0;
+	border: none;
+	background: none;
+	font-size: 14px;
+	color: $dash-muted;
+	text-decoration: underline;
+	cursor: pointer;
+
+	&:hover {
+		color: $dash-ink;
+	}
+}
+
+.dash-history {
+	margin: 0 0 1rem;
+	padding: 0 0 0 1rem;
+	border-left: 2px solid $dash-rule;
+	list-style: none;
+	font-size: 14px;
+	color: $dash-muted;
+
+	li {
+		display: grid;
+		grid-template-columns: 4.5rem minmax(0, 1fr);
+		gap: 0.75rem;
+		padding: 0.3rem 0;
+	}
+
+	.is-mine {
+		font-weight: 700;
+		color: $dash-ink;
+	}
+}
+
+.dash-history_date {
+	font-variant-numeric: tabular-nums;
 }
 
 // How each rep voted, under a record row: green dot when they voted like the reader, red when not.

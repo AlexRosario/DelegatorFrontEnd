@@ -3,10 +3,7 @@ import { useDisplayBills } from '../../providers/BillProvider';
 import { BillCard } from './BillCard';
 import { ClipLoader } from 'react-spinners';
 import { BillStatus } from './BillStatus';
-import { useScrollThreshold } from '../../hooks/useScrollThreshold';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import '@fortawesome/free-solid-svg-icons';
-import { faArrowUp } from '@fortawesome/free-solid-svg-icons';
+import { ScrollTopArrow } from '../ScrollTopArrow';
 
 declare global {
 	interface Window {
@@ -29,7 +26,6 @@ export const BillFeed = () => {
 	const sentinelRef = useRef<HTMLDivElement | null>(null);
 	// Show the back-to-top arrow once the page has scrolled this far down.
 	const SHOW_TOP_ARROW_AFTER_PX = 1500;
-	const isPastThreshold = useScrollThreshold(SHOW_TOP_ARROW_AFTER_PX);
 
 	// Three honest states: still fetching (total unknown), genuinely empty
 	// (facet loaded, nothing to show), or has bills. The old `length === 0 →
@@ -119,14 +115,7 @@ export const BillFeed = () => {
 					</>
 				)}
 			</div>
-			{/* Always mounted; the .in-view class fades it in/out (a conditional
-			    render would skip the opacity transition). */}
-			<FontAwesomeIcon
-				icon={faArrowUp}
-				title='Back to top'
-				className={`scroll-top-arrow ${isPastThreshold ? 'in-view' : ''}`}
-				onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-			/>
+			<ScrollTopArrow after={SHOW_TOP_ARROW_AFTER_PX} />
 		</>
 	);
 };

@@ -32,6 +32,23 @@ export const Header = () => {
 	const [topicsOpen, setTopicsOpen] = useState(false);
 	const isSignedIn = Boolean(user.username);
 	const headerRef = useRef<HTMLDivElement | null>(null);
+	const settingsRef = useRef<HTMLDivElement | null>(null);
+
+	// The Settings dropdown closes on a click or tap anywhere outside it (its own button included in
+	// "inside", so that button still toggles), and on Escape.
+	useEffect(() => {
+		if (!settingsOpen) return;
+		const onPointerDown = (e: PointerEvent) => {
+			if (!settingsRef.current?.contains(e.target as Node)) setSettingsOpen(false);
+		};
+		const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSettingsOpen(false);
+		document.addEventListener('pointerdown', onPointerDown);
+		document.addEventListener('keydown', onKey);
+		return () => {
+			document.removeEventListener('pointerdown', onPointerDown);
+			document.removeEventListener('keydown', onKey);
+		};
+	}, [settingsOpen]);
 
 	// Publish the header's height so things that stick under it (the bills filter rows) sit flush.
 	useEffect(() => {
@@ -163,7 +180,9 @@ export const Header = () => {
 					<nav className='header-nav'>
 						{navLinks}
 						{/* Anchors the Settings menu directly under its button. */}
-						<div className='settings-anchor'>
+						<div
+							ref={settingsRef}
+							className='settings-anchor'>
 							<button
 								type='button'
 								className={`header-nav-link ${settingsOpen ? 'active' : ''}`}
