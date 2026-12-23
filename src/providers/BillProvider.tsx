@@ -5,6 +5,7 @@ import type { Bill, Vote } from '../types';
 import { useAuthInfo } from './AuthProvider';
 import { BILL_FACETS, DEFAULT_FACET, facetByLabel } from '../constants/billFacets';
 import type { BillSort } from '../constants/billFacets';
+import { isNamingBill } from '../utils/bill-relevance';
 
 const PAGE_SIZE = 20;
 /** Fetch another page when the discover pool drops to this many unseen bills. */
@@ -116,8 +117,9 @@ export const BillProvider = ({ children }: { children: ReactNode }) => {
 	// on (instant feedback for votes cast this session; the server excludes the
 	// rest via voted=exclude).
 	const activePool = pools[billFilter] ?? pools[DEFAULT_FACET.label];
+	// Ceremonial naming bills (post offices, federal buildings) are left out of browsing; see bill-relevance.
 	const newBills = activePool.bills.filter(
-		(bill) => !voteLog.some((vote) => vote.userId === user.id && vote.billId === bill.id)
+		(bill) => !isNamingBill(bill.title) && !voteLog.some((vote) => vote.userId === user.id && vote.billId === bill.id)
 	);
 	const billsToDisplay = activeBillTab === 'discover-bills' ? newBills : votedBills;
 	const filteredBills = billsToDisplay; // facet filtering already happened server-side
