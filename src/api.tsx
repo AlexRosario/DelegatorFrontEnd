@@ -11,6 +11,7 @@ import type {
 	User,
 	WhatsMovingResponse,
 	WhatsMovingTab,
+	BillText,
 } from './types';
 import type { BillQuery, BillFacetCounts, BillSort } from './constants/billFacets';
 import { API_BASE_URL } from './config';
@@ -560,6 +561,17 @@ export const Requests = {
 		if (!res.ok) throw new Error(`Failed to mark the card seen (${res.status})`);
 	},
 	// When the reader commented on which bills (no text). null until the backend serves it (404).
+	/** A bill's full text, current version. Null when the bill has no usable text (404 no_text). */
+	getBillText: async (billId: string, signal?: AbortSignal): Promise<BillText | null> => {
+		const res = await fetch(`${API_BASE_URL}/bills/${encodeURIComponent(billId)}/text`, { signal });
+		if (res.status === 404) {
+			const body = await res.json().catch(() => null);
+			if (body?.message === 'no_text') return null;
+		}
+		if (res.status === 429) throw new Error('rate_limited');
+		if (!res.ok) throw new Error(`text_failed_${res.status}`);
+		return (await res.json()) as BillText;
+	},
 	getMyComments: async () => {
 		const res = await fetch(`${API_BASE_URL}/me/comments`, { credentials: 'include' });
 		if (res.status === 404) return null;

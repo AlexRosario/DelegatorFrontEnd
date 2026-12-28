@@ -26,7 +26,7 @@ type DraftVariant = 'advocate' | 'roll-call' | 'disclose' | 'veto-watch' | 'over
 
 const memberChamber = (member: CongressMember): 'House' | 'Senate' => (member.area === 'US House' ? 'House' : 'Senate');
 
-export const resolveDraftVariant = (bill: Bill, chamber: 'House' | 'Senate'): DraftVariant => {
+const resolveDraftVariant = (bill: Bill, chamber: 'House' | 'Senate'): DraftVariant => {
 	if (bill.stage === 'Vetoed') return 'override';
 	if (bill.stage === 'To President') return 'veto-watch';
 	if (!chamberHasPassed(bill.actions, chamber)) return 'advocate';

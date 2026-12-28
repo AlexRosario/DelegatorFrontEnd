@@ -17,7 +17,7 @@ import { RepProfileModal } from '../RepComponents/RepProfile';
 import { SelectedBill, WhatsMoving, WhatsMovingList } from '../WhatsMoving/WhatsMoving';
 import { TOPICS_SAVED_EVENT } from '../TopicsDialog';
 import { billLabel, daysSince, formatDay, greeting, localDay } from './dashboard-utils';
-import { drawCardImage, drawDashboardImage } from './share-image';
+import { drawDashboardImage } from './share-image';
 import { SharePreview } from './SharePreview';
 import { ScrollTopArrow } from '../ScrollTopArrow';
 import { isNamingBill } from '../../utils/bill-relevance';
@@ -896,24 +896,6 @@ const DashboardBody = () => {
 			toast.error("Couldn't remove that card. Try again.");
 		}
 	};
-	const shareCard = (card: Card) =>
-		setSharing({
-			title: 'Share this card',
-			fileName: `delegator-${card.id}.png`,
-			make: () =>
-				drawCardImage({
-					kicker: card.win ? 'My week on Delegator' : firstPerson(card.type),
-					count: card.count ?? 0,
-					// The big number says how many; the label says of what. Subject cards count what's new, so say so.
-					label: firstPerson(
-						card.win
-							? card.countLabel
-							: card.subjectCardId !== undefined
-								? `${card.label}: ${card.countLabel}`
-								: card.label,
-					),
-				}),
-		});
 	// "Following 12 bills": the week image's fallback line when nothing is on the radar yet.
 	const followingLine = () => {
 		const bills = (followed ?? []).filter((b) => billStillInCongress(b.stage)).length;
@@ -974,7 +956,7 @@ const DashboardBody = () => {
 						id='dash-win-card'
 						card={openWin}
 						onSelectBill={setSelectedBillId}
-						onShare={openWin.count ? shareCard : undefined}
+						showTitle={false}
 					/>
 				)}
 			</section>
@@ -1024,7 +1006,6 @@ const DashboardBody = () => {
 						card={open}
 						onSelectBill={setSelectedBillId}
 						onRemove={removeSubject}
-						onShare={open.actions ? undefined : shareCard}
 					/>
 				)}
 			</section>
@@ -1071,7 +1052,6 @@ const DashboardBody = () => {
 						id='dash-record-card'
 						card={openRecord}
 						onSelectBill={setSelectedBillId}
-						onShare={shareCard}
 					/>
 				)}
 			</section>
@@ -1179,13 +1159,14 @@ const OpenCard = ({
 	card,
 	onSelectBill,
 	onRemove,
-	onShare,
+	showTitle = true,
 }: {
 	id: string;
 	card: Card;
 	onSelectBill: (billId: string) => void;
 	onRemove?: (subjectCardId: number) => void;
-	onShare?: (card: Card) => void;
+	/** Accomplishment cards already say what they are on their flipped side. */
+	showTitle?: boolean;
 }) => {
 	const items = card.actions ?? card.rows ?? [];
 	return (
@@ -1196,18 +1177,10 @@ const OpenCard = ({
 			aria-label={card.label}>
 			<div className='dash-section_head'>
 				<div>
-					<h3 className='dash-open_title'>{card.label}</h3>
+					{showTitle && <h3 className='dash-open_title'>{card.label}</h3>}
 					{card.note && <p>{card.note}</p>}
 				</div>
 				<div className='dash-open_tools'>
-					{onShare && (
-						<button
-							type='button'
-							className='dash-remove'
-							onClick={() => onShare(card)}>
-							Share card
-						</button>
-					)}
 					{card.subjectCardId !== undefined && onRemove && (
 						<button
 							type='button'

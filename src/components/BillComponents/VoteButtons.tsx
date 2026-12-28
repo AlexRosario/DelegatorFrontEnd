@@ -144,7 +144,7 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 			if (recordedVoteOnBill.vote !== vote) await changeVote(vote);
 			return;
 		}
-		let allRepVotes: { bioguideId: string; vote: CanonicalRollCallVote }[] = [];
+		const allRepVotes: { bioguideId: string; vote: CanonicalRollCallVote }[] = [];
 		if (!userHasBillVote) {
 			const rollCallActions = bill.actions.filter((action) => action.recordedVotes?.length > 0);
 

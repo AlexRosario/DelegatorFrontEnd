@@ -89,9 +89,9 @@ export const BillFeed = () => {
 					</p>
 				) : (
 					<>
-						{filteredBills.map((bill, index) => (
+						{filteredBills.map((bill) => (
 							<BillCard
-								key={(bill as any)?.id ?? index}
+								key={bill.id}
 								bill={bill}
 							/>
 						))}

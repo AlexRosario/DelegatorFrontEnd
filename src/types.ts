@@ -396,3 +396,6 @@ export type DashboardCard = {
 	/** Of those, the ones whose latest action is after lastSeenAt (all of them if never opened). */
 	newCount: number;
 };
+
+// A bill's full text (GET /bills/:id/text): plain text, line breaks as govinfo publishes them.
+export type BillText = { billId: string; version: string; text: string; fetchedAt: string };

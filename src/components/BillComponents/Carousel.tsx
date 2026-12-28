@@ -13,7 +13,7 @@ import type { Bill } from '../../types';
 // class. No global DOM queries, so multiple carousels on the same page (one
 // per policy row) never clobber each other's cards.
 const Carousel = ({ bills }: { bills: Bill[] }) => {
-	let [index, setIndex] = useState<number>(0);
+	const [index, setIndex] = useState<number>(0);
 	const count = bills.length;
 
 	// If the bill list itself changes (new filter, new fetch), the old index

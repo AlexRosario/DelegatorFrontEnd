@@ -11,6 +11,7 @@ import { BillChat } from './BillChat';
 import { ConstituentVotes } from './ConstituentVotes';
 import { chamberPassage, PASSAGE_LABEL } from '../../utils/passage-utils';
 import { AiSummaryView } from './AiSummaryView';
+import { BillFullText } from './BillFullText';
 import type { AiSummary } from '../../types';
 
 const TRANSLATE_ERRORS: Record<string, string> = {
@@ -30,8 +31,6 @@ export const BillCard = ({
 	onClick?: () => void | number;
 	needs?: { vote: boolean; message: boolean }; // Pending Actions: highlight what's still to do
 }) => {
-	const [textLink, setTextLink] = useState<string>('');
-	const [searchedForLink, setSearchedForLink] = useState<boolean>(false);
 	const userString = localStorage.getItem('user');
 	const user = userString ? JSON.parse(userString) : null;
 	// The AI summary usually rides in the payload (backfill); otherwise the
@@ -43,6 +42,7 @@ export const BillCard = ({
 	const [isTranslating, setIsTranslating] = useState(false);
 	const [translateError, setTranslateError] = useState<string | null>(null);
 	const [chatOpen, setChatOpen] = useState(false);
+	const [fullTextOpen, setFullTextOpen] = useState(false);
 	const [commentCount, setCommentCount] = useState(bill.commentCount ?? 0);
 
 	// Measure the slide area so each column is exactly one card-width "page",
@@ -110,7 +110,8 @@ export const BillCard = ({
 	};
 	// The backend serializes a missing CRS summary as this string (or null).
 	const hasSummary = Boolean(bill.summary) && bill.summary !== 'No Summary Available';
-	const aiOnFront = !hasSummary && aiSummary !== null;
+	// The bill's newest published text (served from our DB with the bill).
+	const fullTextUrl = bill.textVersions?.url ?? null;
 	// Single sanitization choke point for the summary HTML injected below.
 	const safeSummaryHtml = useMemo(() => DOMPurify.sanitize(bill.summary), [bill.summary]);
 
@@ -119,27 +120,15 @@ export const BillCard = ({
 	const housePassage = useMemo(() => chamberPassage(bill.actions, 'House'), [bill.actions]);
 	const senatePassage = useMemo(() => chamberPassage(bill.actions, 'Senate'), [bill.actions]);
 
-	const getMoreInfo = async () => {
-		// The bill already carries its text-version url (served from our DB), so no
-		// extra congress.gov call is needed.
-		if (bill?.textVersions?.url) {
-			setTextLink(bill.textVersions.url);
-		} else {
-			console.error('No text version available');
-		}
-		setSearchedForLink(true);
-	};
-
 	const handleTranslate = async () => {
-		// On-demand fallback for bills the backfill hasn't reached. When it lands,
-		// it shows on the front (no CRS summary) or flips the card (CRS summary).
+		// On-demand fallback for bills the backfill hasn't reached. When it lands, the card flips to it.
 		if (isTranslating) return;
 		setIsTranslating(true);
 		setTranslateError(null);
 		try {
 			const summary = await Requests.translateLegalBill(bill.id);
 			setAiSummary(summary);
-			if (hasSummary) setShowTranslation(true);
+			setShowTranslation(true);
 		} catch (err) {
 			console.error('Summary generation failed:', err);
 			const code = err instanceof Error ? err.message : '';
@@ -215,34 +204,50 @@ export const BillCard = ({
 					</div>
 				)}
 			</div>
-			{/* Content flips between the original text (front) and the AI plain-English
-			    translation (back); the chat panel overlays whichever face is showing. */}
-			<div className={`bill-content-flip ${showTranslation && hasSummary && aiSummary ? 'flipped' : ''}`}>
+			{/* Front: the official (Library of Congress) summary, then the full bill a slide later. Back: the
+			    AI plain-English summary on its own. The chat panel overlays whichever face is showing. */}
+			<div className={`bill-content-flip ${showTranslation && aiSummary ? 'flipped' : ''}`}>
 				<div className='bill-content-flip-inner'>
 					<div className='bill-flip-face'>
 						{/* Overflowing content auto-flows into horizontal, scrollable slides.
 						    Columns ONLY on the slides class — .bill-no-summary has no
 						    horizontal-scroll containment, so columns there spill past the card. */}
 						<div
-							className={`${hasSummary || aiOnFront ? 'bill-slides' : 'bill-no-summary'}`}
+							className={`${hasSummary ? 'bill-slides' : 'bill-no-summary'}`}
 							ref={slidesRef}
-							style={(hasSummary || aiOnFront) && slideWidth ? { columnWidth: `${slideWidth}px` } : undefined}>
-							{isVisible &&
-								(aiOnFront && aiSummary ? (
-									<AiSummaryView summary={aiSummary} />
-								) : (
-									<div dangerouslySetInnerHTML={{ __html: safeSummaryHtml }} />
-								))}
+							style={hasSummary && slideWidth ? { columnWidth: `${slideWidth}px` } : undefined}>
+							{/* With no official summary, the full-bill slide says so; skip the backend's "No Summary Available". */}
+							{isVisible && (hasSummary || !fullTextUrl) && (
+								<div dangerouslySetInnerHTML={{ __html: safeSummaryHtml }} />
+							)}
+							{isVisible && fullTextUrl && (
+								<div className='bill-fulltext-slide'>
+									<p>
+										{hasSummary
+											? 'The summary is the short version. The full bill is the text as Congress last published it.'
+											: 'There’s no official summary yet, but you can read the bill itself.'}
+									</p>
+									<button
+										type='button'
+										className='bill-url'
+										onClick={() => {
+											setChatOpen(false);
+											setFullTextOpen(true);
+										}}>
+										Read the full bill
+									</button>
+								</div>
+							)}
 							{translateError && <div className='translate-error'>{translateError}</div>}
-							{/* How app users in the viewer's state and district voted — flows into the slides. */}
-							<ConstituentVotes
-								billId={bill.id}
-								active={isVisible}
-							/>
 							<div className='vote-status'>
 								<div>{bill.latestAction.text}</div>
 								<b>{bill.latestAction.actionDate}</b>
 							</div>
+							{/* How app users in the viewer's state and district voted: last on both sides. */}
+							<ConstituentVotes
+								billId={bill.id}
+								active={isVisible && !showTranslation}
+							/>
 						</div>
 					</div>
 					<div className='bill-flip-face bill-flip-back'>
@@ -250,16 +255,22 @@ export const BillCard = ({
 							className='bill-slides'
 							ref={backSlidesRef}
 							style={slideWidth ? { columnWidth: `${slideWidth}px` } : undefined}>
-							{isVisible && hasSummary && aiSummary && <AiSummaryView summary={aiSummary} />}
+							{isVisible && aiSummary && <AiSummaryView summary={aiSummary} />}
+							{aiSummary && (
+								<ConstituentVotes
+									billId={bill.id}
+									active={isVisible && showTranslation}
+								/>
+							)}
 						</div>
 					</div>
 				</div>
-				{slidePage.count > 1 && !chatOpen && (
+				{slidePage.count > 1 && !chatOpen && !fullTextOpen && (
 					<div className='slide-indicator'>
 						{slidePage.index} / {slidePage.count}
 					</div>
 				)}
-				{slidePage.count > 1 && !chatOpen && (
+				{slidePage.count > 1 && !chatOpen && !fullTextOpen && (
 					<>
 						<button
 							className='slide-arrow left'
@@ -281,6 +292,15 @@ export const BillCard = ({
 						</button>
 					</>
 				)}
+				{fullTextOpen && !chatOpen && (
+					<div className='bill-chat-overlay'>
+						<BillFullText
+							billId={bill.id}
+							fallbackUrl={fullTextUrl}
+							onClose={() => setFullTextOpen(false)}
+						/>
+					</div>
+				)}
 				{chatOpen && (
 					<div className='bill-chat-overlay'>
 						<BillChat
@@ -291,22 +311,20 @@ export const BillCard = ({
 				)}
 			</div>
 			<div className='bill-footer'>
-				{/* The bottom bar: translation, discussion, contact (while the bill is
-				    still in Congress — ComButton gates itself), and the full-text link. */}
+				{/* The bottom bar: one button flips between the two sides (it names the side it goes to),
+				    then discussion, contact (while the bill is still in Congress — ComButton gates itself)
+				    and follow. */}
 				<div className='bill-footer-actions'>
-					{/* No button when the AI summary is already the front face. */}
-					{aiSummary ? (
-						hasSummary && (
-							<button
-								className='bill-flip-toggle'
-								onClick={() => setShowTranslation((showing) => !showing)}>
-								{showTranslation ? 'Show Original' : 'Plain English'}
-							</button>
-						)
+					{showTranslation && aiSummary ? (
+						<button
+							className='bill-flip-toggle'
+							onClick={() => setShowTranslation(false)}>
+							Full Text
+						</button>
 					) : (
 						<button
 							className='bill-flip-toggle'
-							onClick={handleTranslate}
+							onClick={aiSummary ? () => setShowTranslation(true) : handleTranslate}
 							disabled={isTranslating}>
 							{isTranslating ? 'Summarizing…' : 'Plain English'}
 						</button>
@@ -321,23 +339,6 @@ export const BillCard = ({
 						highlight={needs?.message}
 					/>
 					<FollowButton billId={bill.id} />
-					{!textLink ? (
-						<b
-							className='bill-fulltext-toggle'
-							onClick={async () => {
-								await getMoreInfo();
-							}}>
-							{searchedForLink ? 'No Expanded Text' : 'Read Full Text'}
-						</b>
-					) : (
-						<a
-							href={textLink}
-							target='_blank'
-							rel='noreferrer'
-							className='bill-url'>
-							Full Text ↗
-						</a>
-					)}
 				</div>
 			</div>{' '}
 		</div>

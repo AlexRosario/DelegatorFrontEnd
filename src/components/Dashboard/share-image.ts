@@ -83,37 +83,6 @@ const toBlob = (canvas: HTMLCanvasElement) =>
 		canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Could not make the image'))), 'image/png'),
 	);
 
-export type ShareCard = { kicker: string; count: number; label: string };
-
-/** One card, square: kicker ("This week"), the big number and what it counts. */
-export const drawCardImage = async (card: ShareCard) => {
-	const W = 1080;
-	const t = readTheme();
-	const { canvas, ctx } = canvasOf(W, W);
-	await document.fonts?.ready;
-
-	ctx.fillStyle = t.surface;
-	ctx.fillRect(0, 0, W, W);
-
-	ctx.fillStyle = t.bg;
-	roundRect(ctx, 60, 60, W - 120, W - 260, 48);
-	ctx.fill();
-
-	ctx.fillStyle = t.muted;
-	ctx.font = `800 34px ${SANS}`;
-	ctx.fillText(card.kicker.toUpperCase(), 130, 170);
-
-	ctx.fillStyle = t.ink;
-	ctx.font = `900 300px ${SERIF}`;
-	ctx.fillText(String(card.count), 120, 520);
-
-	ctx.font = `700 64px ${SERIF}`;
-	wrap(ctx, card.label, 130, 640, W - 260, 78);
-
-	footer(ctx, t, W, W);
-	return toBlob(canvas);
-};
-
 export type ShareSnapshot = {
 	wins: { count: number; label: string }[];
 	/** Topics and subjects the reader keeps tabs on, shown as chips under "On my radar". */

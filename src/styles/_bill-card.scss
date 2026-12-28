@@ -299,6 +299,34 @@
 	scroll-snap-align: start;
 }
 
+/* "Read the full bill" gets a slide of its own after the official summary. */
+.bill-slides .bill-fulltext-slide {
+	break-before: column;
+}
+
+.bill-fulltext-slide {
+	margin: 10px 0;
+
+	p {
+		margin: 0 0 10px;
+	}
+
+	.bill-url {
+		display: inline-block;
+		margin: 0;
+		box-shadow: none;
+		background: transparent;
+		color: var(--lightblue);
+		cursor: pointer;
+		padding: 4px 12px;
+		font-size: 0.75rem;
+		font-weight: 600;
+		border-radius: 400px;
+		border: 1px solid rgba($lightblue, 0.45);
+		text-decoration: none;
+	}
+}
+
 .bill-footer {
 	flex: 0 0 auto;
 	display: flex;
@@ -517,4 +545,67 @@
 .vote-buttons.is-submitting {
 	pointer-events: none;
 	opacity: 0.6;
+}
+
+/* Full text over the card: scrolls on its own. */
+.bill-fulltext {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	text-align: left;
+
+	// pre-wrap keeps paragraph breaks and first-line indents; lines inside a paragraph are already joined.
+	pre {
+		margin: 0;
+		white-space: pre-wrap;
+		overflow-wrap: break-word;
+		font-family: inherit;
+		font-size: 0.85rem;
+		line-height: 1.55;
+	}
+}
+
+.bill-fulltext_head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 8px;
+	padding: 4px 2px 8px;
+	border-bottom: 1px solid var(--ink-rule);
+	font-size: 0.8rem;
+
+	button {
+		margin: 0;
+		padding: 2px 8px;
+		background: transparent;
+		border: none;
+		box-shadow: none;
+		color: inherit;
+		cursor: pointer;
+	}
+}
+
+.bill-fulltext_body {
+	flex: 1 1 0;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 8px 2px;
+}
+
+.bill-fulltext_note {
+	padding: 8px 2px;
+	font-size: 0.85rem;
+}
+
+.bill-fulltext_more {
+	margin: 12px 0 4px;
+	padding: 4px 12px;
+	font-size: 0.75rem;
+	font-weight: 600;
+	border-radius: 400px;
+	border: 1px solid rgba($lightblue, 0.45);
+	background: transparent;
+	color: var(--lightblue);
+	cursor: pointer;
 }
