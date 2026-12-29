@@ -24,6 +24,16 @@ const methodFromText = (text: string): Exclude<PassageMethod, null> => {
 	return 'unrecorded';
 };
 
+/*
+ * The Library of Congress passage markers. congress.gov wrote "Passed/agreed to in House: …" and, since
+ * late 2026, also "Passed House: …" and "Passed Senate over veto: …"; failures likewise come as
+ * "Failed of passage/not agreed to in House: …" or "Failed of passage in House over veto …". Both
+ * formats appear in the same bill, so match either.
+ */
+const passedIn = (chamber: 'House' | 'Senate') => new RegExp(`^passed(?:/agreed to in)? ${chamber}\\b`, 'i');
+const failedIn = (chamber: 'House' | 'Senate') =>
+	new RegExp(`^failed of passage(?:/not agreed to)?(?: in)? ${chamber}\\b`, 'i');
+
 const chamberHasRollCall = (actions: Actions[], chamber: 'House' | 'Senate') =>
 	actions.some(
 		(action) => Array.isArray(action.recordedVotes) && action.recordedVotes.some((rv) => rv.chamber === chamber)
@@ -37,8 +47,7 @@ export function chamberPassage(actions: Actions[] | undefined, chamber: 'House' 
 	// final passage happened.
 	if (chamberHasRollCall(actions, chamber)) return 'roll-call';
 
-	// Canonical Library of Congress passage marker: "Passed/agreed to in House: …"
-	const passage = actions.find((action) => new RegExp(`^passed/agreed to in ${chamber}:`, 'i').test(action.text ?? ''));
+	const passage = actions.find((action) => passedIn(chamber).test(action.text ?? ''));
 	if (!passage) return null;
 	return methodFromText(passage.text);
 }
@@ -48,7 +57,7 @@ export function chamberPassage(actions: Actions[] | undefined, chamber: 'House' 
  *  actions) and NOT roll-call presence (a recorded amendment vote ≠ passage). */
 export function chamberHasPassed(actions: Actions[] | undefined, chamber: 'House' | 'Senate'): boolean {
 	if (!Array.isArray(actions)) return false;
-	return actions.some((action) => new RegExp(`^passed/agreed to in ${chamber}:`, 'i').test(action.text ?? ''));
+	return actions.some((action) => passedIn(chamber).test(action.text ?? ''));
 }
 
 /**
@@ -69,14 +78,12 @@ export function billStillInCongress(stage: string | null | undefined): boolean {
 }
 
 /** Method by which a chamber FAILED the bill, when it did so without a roll call.
- *  Canonical LOC marker: "Failed of passage/not agreed to in House: …" */
+ *  From the LOC failure marker (see passedIn / failedIn above). */
 export function chamberFailure(actions: Actions[] | undefined, chamber: 'House' | 'Senate'): PassageMethod {
 	if (!Array.isArray(actions)) return null;
 	if (chamberHasRollCall(actions, chamber)) return 'roll-call';
 
-	const failure = actions.find((action) =>
-		new RegExp(`^failed of passage/not agreed to in ${chamber}:`, 'i').test(action.text ?? '')
-	);
+	const failure = actions.find((action) => failedIn(chamber).test(action.text ?? ''));
 	if (!failure) return null;
 	return methodFromText(failure.text);
 }
@@ -84,7 +91,6 @@ export function chamberFailure(actions: Actions[] | undefined, chamber: 'House' 
 /** Date of the chamber's final word on the bill (passage, else failure), from the canonical LOC markers. */
 export function chamberDispositionDate(actions: Actions[] | undefined, chamber: 'House' | 'Senate'): string | null {
 	if (!Array.isArray(actions)) return null;
-	const find = (marker: string) =>
-		actions.find((action) => new RegExp(`^${marker} ${chamber}:`, 'i').test(action.text ?? ''));
-	return (find('passed/agreed to in') ?? find('failed of passage/not agreed to in'))?.actionDate ?? null;
+	const find = (marker: RegExp) => actions.find((action) => marker.test(action.text ?? ''));
+	return (find(passedIn(chamber)) ?? find(failedIn(chamber)))?.actionDate ?? null;
 }

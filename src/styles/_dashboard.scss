@@ -390,6 +390,37 @@ $selected-glow: 0 0 10px color-mix(in srgb, var(--lightblue) 40%, transparent);
 	font-size: clamp(10px, 1.4vw, 18px);
 }
 
+// A group card's icon, tucked in the top corner so the type and label keep their places.
+.dash-card {
+	position: relative;
+}
+
+.dash-card .dash-card_icon.dash-card_icon--corner {
+	position: absolute;
+	top: clamp(8px, 1.4vw, 16px);
+	right: clamp(8px, 1.4vw, 16px);
+	height: clamp(22px, 3vw, 40px);
+}
+
+// The rust end of the gradient sinks into the dark card; lift it so the icon still reads.
+.dash-card--dark .dash-card_icon--corner {
+	filter: brightness(1.9) saturate(1.2);
+}
+
+.dash-card:has(.dash-card_icon--corner) .dash-card_top {
+	padding-right: clamp(24px, 3.4vw, 44px);
+}
+
+// Between the to-dos and the rest of the bills in one list ("In progress").
+.dash-rows_head {
+	margin: 1.5rem 0 0.5rem;
+	color: $dash-muted;
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+
 // Not done yet this week: dashed and quieter, so done ones stand out.
 .dash-card--win.is-zero .dash-flip_front {
 	border-style: dashed;

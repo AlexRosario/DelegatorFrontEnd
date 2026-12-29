@@ -6,7 +6,7 @@
  * thin, offset overdraw, so it reads as drawn by hand rather than set in type.
  */
 
-export type WinIconName = 'voted' | 'wrote' | 'commented' | 'wentYourWay';
+export type WinIconName = 'voted' | 'wrote' | 'commented' | 'wentYourWay' | 'suggested' | 'inProgress' | 'concluded';
 
 const STROKE = {
 	fill: 'none',
@@ -110,11 +110,103 @@ const WentYourWay = () => (
 	</>
 );
 
+/*
+ * The take-action groups' round cards. A light bulb for suggestions (ideas for what to act on next), a
+ * clock for bills still in progress, a checkered flag for bills that finished.
+ */
+
+/** A light bulb with a few rays: an idea for what to act on next. */
+const Suggested = () => (
+	<>
+		<path
+			{...STROKE}
+			d='M22.4 38.8 C16.6 34.6 14.4 28.4 15.4 22.4 C17 13.6 24 8.4 32.2 8.4 C40.6 8.6 47.4 14.2 48.6 22.8 C49.4 28.8 47 34.6 41.6 38.8 C40 40.2 39.6 42 39.6 44 L24.4 44 C24.4 42 24 40.2 22.4 38.8 Z'
+		/>
+		{/* the filament */}
+		<path
+			{...STROKE}
+			d='M28.4 43.6 L27.6 30.8 Q30 33.6 32 30.6 Q34 33.6 36.4 30.8 L35.6 43.6'
+		/>
+		{/* the screw base */}
+		<path
+			{...STROKE}
+			d='M25.2 49.2 Q32 48.6 38.8 49.4'
+		/>
+		<path
+			{...STROKE}
+			d='M27.6 54.6 Q32 54 36.4 54.6'
+		/>
+		{/* rays */}
+		<path
+			{...STROKE}
+			d='M8.6 22.6 L4.4 21.8 M55.4 22.6 L59.6 21.8 M12.4 9.8 L9.4 6.6 M51.6 9.8 L54.6 6.6'
+		/>
+	</>
+);
+
+/** A clock face, hands at about ten past four: time still running. */
+const InProgress = () => (
+	<>
+		<path
+			{...STROKE}
+			d='M32 10.6 C45 10.4 54.6 20.4 54.4 33 C54.2 45.6 44.6 55.4 32 55.2 C19.4 55 9.6 45.4 9.8 32.8 C10 20.2 19.6 10.8 32 10.6 Z'
+		/>
+		{/* the hour marks at 12, 3, 6 and 9 */}
+		<path
+			{...STROKE}
+			d='M32 15 L32.1 17.6 M50 33 L47.4 33.1 M32 51 L31.9 48.4 M14 32.8 L16.6 32.9'
+		/>
+		{/* the hands */}
+		<path
+			{...STROKE}
+			d='M32 33 L32.6 20.4 M32 33 L41.4 38.2'
+		/>
+	</>
+);
+
+/** A checkered flag on a pole: the bill reached the end of the road. Every other square is filled. */
+const Concluded = () => (
+	<>
+		<path
+			{...STROKE}
+			d='M14.2 58.4 L16.6 7.2'
+		/>
+		<path
+			{...STROKE}
+			d='M16.2 9.6 Q27 5 36 9.8 Q45 14.6 55 10 L53 34 Q44 38.6 35 33.8 Q26 29.4 15.4 33.6'
+		/>
+		{/* the filled squares: top row first and third, bottom row second and fourth */}
+		<path
+			{...STROKE}
+			fill='url(#dash-pastel)'
+			d='M16.2 9.6 Q21 7.4 25.6 7.4 L25.6 19.6 Q20.4 19.8 15.8 21.6 Z'
+		/>
+		<path
+			{...STROKE}
+			fill='url(#dash-pastel)'
+			d='M35.8 9.8 Q40.5 12.3 45.2 12.4 L44.8 24.2 Q40 23.6 35.5 21.8 Z'
+		/>
+		<path
+			{...STROKE}
+			fill='url(#dash-pastel)'
+			d='M25.6 19.6 Q31 19.6 35.5 21.8 L35.2 33.6 Q30 31.4 25 31.4 Z'
+		/>
+		<path
+			{...STROKE}
+			fill='url(#dash-pastel)'
+			d='M44.8 24.2 Q49.6 24 54 22 L53 34 Q48.6 36.2 44.4 36.3 Z'
+		/>
+	</>
+);
+
 const ICONS: Record<WinIconName, () => React.JSX.Element> = {
 	voted: Voted,
 	wrote: Wrote,
 	commented: Commented,
 	wentYourWay: WentYourWay,
+	suggested: Suggested,
+	inProgress: InProgress,
+	concluded: Concluded,
 };
 
 export const WinIcon = ({ name, className }: { name: WinIconName; className?: string }) => {

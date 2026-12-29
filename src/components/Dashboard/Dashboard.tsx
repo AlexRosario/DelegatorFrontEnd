@@ -174,6 +174,28 @@ type Card = {
 	subjectCardId?: number;
 };
 
+type GroupId = 'suggested' | 'progress' | 'concluded';
+/** A card in "what you can take action on" and what it holds. */
+type CardGroup = {
+	id: GroupId;
+	card: Card;
+	/** The square cards it holds; empty when it opens straight to `list`. */
+	cards: Card[];
+	list?: Card;
+};
+
+const GROUP_ICON: Record<GroupId, WinIconName> = {
+	suggested: 'suggested',
+	progress: 'inProgress',
+	concluded: 'concluded',
+};
+
+const GROUP_NOTE: Record<GroupId, string> = {
+	suggested: "From your topics and the subjects you add. Subject cards count what's new since you looked.",
+	progress: 'Bills you follow or voted on that are still in Congress. What needs you comes first.',
+	concluded: 'How the bills you voted on turned out.',
+};
+
 const KIND_LABEL: Record<ActionItem['kind'], string> = {
 	moving: 'Still moving',
 	disagree: 'Your rep voted differently',
@@ -510,9 +532,13 @@ const DashboardBody = () => {
 	);
 	const [sharing, setSharing] = useState<{ title: string; fileName: string; make: () => Promise<Blob> } | null>(null);
 
-	const [openId, setOpenId] = useState<string | null>('action');
-	// The record panel stays shut until asked for: it's a look back, not something to do.
-	const [recordOpenId, setRecordOpenId] = useState<string | null>(null);
+	// Opens on suggestions; the circles' numbers say whether the other groups need anything.
+	const [groupOpenId, setGroupOpenId] = useState<GroupId | null>('suggested');
+	const [squareOpenId, setSquareOpenId] = useState<Record<GroupId, string | null>>({
+		suggested: null,
+		progress: null,
+		concluded: null,
+	});
 	const [winOpenId, setWinOpenId] = useState<string | null>(null);
 	const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
 	const rowRef = useRef<HTMLUListElement | null>(null);
@@ -777,31 +803,31 @@ const DashboardBody = () => {
 		repsOn,
 	]);
 
-	// What you can act on: the action card, then the categories you add (follows, topics, subjects).
-	const cards = useMemo(() => {
-		const following = (followed ?? []).filter((b) => billStillInCongress(b.stage)).sort(byLatestAction);
-		const list: Card[] = [
-			{
-				id: 'action',
-				type: 'Act now',
-				label: 'Things that need you',
-				count: followed === null ? null : actions.length,
-				countLabel: actions.length === 0 ? 'all clear' : 'still open',
-				note: 'Clears itself as you act and as bills move on.',
-				dark: true,
-				actions,
-				empty: "You're all caught up. Bills you follow and vote on show up here when they move.",
-			},
-			{
-				id: 'following',
-				type: 'Following',
-				label: 'Bills you follow',
-				count: followed === null ? null : following.length,
-				countLabel: following.length === 1 ? 'bill' : 'bills',
-				note: 'Bills you follow that are still in Congress.',
-				rows: following.map((bill) => ({ bill, yours: yourVote(bill) })),
-				empty: 'Follow a bill from its card and it shows up here.',
-			},
+	// What you can act on, in three groups by where a bill is in the process. Each round card holds a
+	// row of square cards: suggestions from the reader's topics and subjects, their bills still in
+	// Congress, and their bills that finished (became law or failed).
+	const groups = useMemo((): CardGroup[] => {
+		const followedIds = new Set((followed ?? []).map((b) => b.id));
+		const votedIds = new Set(voteLog.map((v) => v.billId));
+		// Followed and voted bills in one list; a bill can be both.
+		const mine = new Map<string, Bill>();
+		for (const bill of [...votedBills, ...(followed ?? [])]) mine.set(bill.id, bill);
+		const inProgress = [...mine.values()].filter((b) => billStillInCongress(b.stage)).sort(byLatestAction);
+		const tagOf = (bill: Bill) =>
+			followedIds.has(bill.id) && votedIds.has(bill.id)
+				? 'Following · Voted'
+				: followedIds.has(bill.id)
+					? 'Following'
+					: 'Voted';
+		const record = (stage: string) =>
+			votedBills
+				.filter((b) => b.stage === stage)
+				.sort(byLatestAction)
+				.map((bill) => ({ bill, yours: yourVote(bill), reps: repsOn(bill.id) }));
+		const passed = record('Became Law');
+		const failed = record('Failed');
+
+		const suggested: Card[] = [
 			...(topics ?? []).map((t): Card => ({
 				id: `topic-${t.topic}`,
 				type: 'Topic',
@@ -824,22 +850,29 @@ const DashboardBody = () => {
 				subjectCardId: c.id,
 			})),
 		];
-		return list;
-	}, [actions, followed, topics, subjects.cards, yourVote]);
+		// Topics have no "seen" mark, so only subject cards add to the count: what's new since you looked.
+		const newSinceLooked = subjects.cards === null ? null : subjects.cards.reduce((n, c) => n + c.newCount, 0);
 
-	// Your record: how the bills you voted on turned out. A look back, kept apart from what's still open.
-	const recordCards = useMemo(() => {
-		const record = (stage: string) =>
-			votedBills
-				.filter((b) => b.stage === stage)
-				.sort(byLatestAction)
-				.map((bill) => ({ bill, yours: yourVote(bill), reps: repsOn(bill.id) }));
-		const passed = record('Became Law');
-		const failed = record('Failed');
-		const list: Card[] = [
+		// One list for bills still in Congress: what needs you on top, then the rest of your bills.
+		const needsYou = new Set(actions.map((item) => item.billId));
+		const progressList: Card = {
+			id: 'progress-list',
+			type: 'In progress',
+			label: 'In progress',
+			count: followed === null ? null : actions.length,
+			countLabel: '',
+			note: '',
+			actions,
+			rows: inProgress
+				.filter((bill) => !needsYou.has(bill.id))
+				.map((bill) => ({ bill, yours: yourVote(bill), tag: tagOf(bill) })),
+			empty: 'Follow or vote on a bill from its card and it shows up here.',
+		};
+
+		const concluded: Card[] = [
 			{
 				id: 'passed',
-				type: 'Your record',
+				type: 'Became law',
 				label: 'Passed: bills you voted on',
 				count: passed.length,
 				countLabel: 'became law',
@@ -849,7 +882,7 @@ const DashboardBody = () => {
 			},
 			{
 				id: 'failed',
-				type: 'Your record',
+				type: 'Failed',
 				label: 'Failed: bills you voted on',
 				count: failed.length,
 				countLabel: 'failed',
@@ -858,29 +891,73 @@ const DashboardBody = () => {
 				empty: 'None of the bills you voted on has failed.',
 			},
 		];
-		return list;
-	}, [votedBills, yourVote, repsOn]);
 
-	// null when the reader closed the open card by clicking it again.
-	const open = openId === null ? null : (cards.find((c) => c.id === openId) ?? cards[0]);
-	const openRecord = recordCards.find((c) => c.id === recordOpenId) ?? null;
+		const groupCard = (id: GroupId, type: string, label: string, count: number | null, countLabel: string): Card => ({
+			id,
+			type,
+			label,
+			icon: GROUP_ICON[id],
+			count,
+			countLabel,
+			note: '',
+			empty: '',
+		});
+		// A finished bill's latest action is the one that ended it, so a recent one means it just finished.
+		const finishedThisWeek = [...passed, ...failed].filter(
+			(r) => daysSince(r.bill.latestAction.actionDate) <= WEEK_DAYS,
+		).length;
+		return [
+			{
+				id: 'suggested',
+				card: groupCard('suggested', 'From your topics', 'Suggested for you', newSinceLooked, 'new since you looked'),
+				cards: suggested,
+			},
+			{
+				id: 'progress',
+				card: {
+					...groupCard(
+						'progress',
+						'Your bills',
+						'In progress',
+						followed === null ? null : actions.length,
+						actions.length === 1 ? 'needs you' : 'need you',
+					),
+					dark: true,
+				},
+				cards: [],
+				list: progressList,
+			},
+			{
+				id: 'concluded',
+				card: groupCard('concluded', 'Your record', 'Concluded', finishedThisWeek, 'finished this past week'),
+				cards: concluded,
+			},
+		];
+	}, [actions, followed, topics, subjects.cards, voteLog, votedBills, yourVote, repsOn]);
+
+	// The open round card (null when closed by clicking it again) and, within it, the open square card.
+	const openGroup = groups.find((g) => g.id === groupOpenId) ?? null;
+	const open = openGroup?.cards.find((c) => c.id === squareOpenId[openGroup.id]) ?? null;
 	const openWin = achievements.find((c) => c.id === winOpenId) ?? null;
+	const setSquare = (group: GroupId, id: string | null) => setSquareOpenId((prev) => ({ ...prev, [group]: id }));
 	const openCard = (card: Card) => {
+		if (!openGroup) return;
+		const group = openGroup.id;
 		if (open?.id === card.id) {
-			setOpenId(null);
+			setSquare(group, null);
 			return;
 		}
-		setOpenId(card.id);
+		setSquare(group, card.id);
 		if (card.subjectCardId && card.count) subjects.markSeen(card.subjectCardId);
 	};
 	const addSubject = async (query: string) => {
 		try {
 			const card = await subjects.add(query);
-			setOpenId(`subject-${card.id}`);
+			setSquare('suggested', `subject-${card.id}`);
 		} catch (err) {
 			if (!(err instanceof CardConflict)) throw err;
 			if (err.reason === 'duplicate' && err.id !== undefined) {
-				setOpenId(`subject-${err.id}`);
+				setSquare('suggested', `subject-${err.id}`);
 				toast('You already have that card.');
 			} else {
 				toast.error(`You can have up to ${err.max ?? 20} cards. Remove one to add another.`);
@@ -890,7 +967,7 @@ const DashboardBody = () => {
 	const removeSubject = async (id: number) => {
 		try {
 			await subjects.remove(id);
-			setOpenId('action');
+			setSquare('suggested', null);
 		} catch (err) {
 			console.error(err);
 			toast.error("Couldn't remove that card. Try again.");
@@ -965,48 +1042,75 @@ const DashboardBody = () => {
 				className='dash-section dash-section--lead'
 				aria-labelledby='dash-act-heading'>
 				<div className='dash-section_head'>
-					<div>
-						<h2 id='dash-act-heading'>Here's what you can take action on</h2>
-						<p>Add a card for anything you care about. Subject cards count what's new since you looked.</p>
-					</div>
-					<div className='dash-cards_controls'>
-						{subjects.available && <AddCard onAdd={addSubject} />}
-						<button
-							type='button'
-							aria-label='Scroll cards left'
-							onClick={() => scrollCards(-1)}>
-							<FontAwesomeIcon icon={faChevronLeft} />
-						</button>
-						<button
-							type='button'
-							aria-label='Scroll cards right'
-							onClick={() => scrollCards(1)}>
-							<FontAwesomeIcon icon={faChevronRight} />
-						</button>
-					</div>
+					<h2 id='dash-act-heading'>Here's what you can take action on</h2>
 				</div>
 				<CardStrip
-					cards={cards}
-					openId={open?.id ?? null}
-					panelId='dash-open-card'
+					cards={groups.map((g) => g.card)}
+					openId={openGroup?.id ?? null}
+					panelId='dash-act-group'
 					label='What you can take action on'
-					listRef={rowRef}
-					onOpen={openCard}
+					onOpen={(card) => setGroupOpenId((prev) => (prev === card.id ? null : (card.id as GroupId)))}
 				/>
-				{topics !== null && topics.length === 0 && (subjects.cards ?? []).length === 0 && (
-					<p className='dash-hint'>
-						{subjects.available
-							? 'Use + to add a card on any subject, or pick topics in Settings → Your topics.'
-							: 'Add topics in Settings → Your topics and each one gets its own card.'}
-					</p>
-				)}
-				{open && (
-					<OpenCard
-						id='dash-open-card'
-						card={open}
-						onSelectBill={setSelectedBillId}
-						onRemove={removeSubject}
-					/>
+				{openGroup && (
+					<div
+						id='dash-act-group'
+						role='region'
+						aria-label={openGroup.card.label}>
+						<div className='dash-section_head dash-group_head'>
+							<p>{GROUP_NOTE[openGroup.id]}</p>
+							{openGroup.cards.length > 0 && (
+								<div className='dash-cards_controls'>
+									{/* Subjects are suggestions, so adding one lives only with them. */}
+									{openGroup.id === 'suggested' && subjects.available && <AddCard onAdd={addSubject} />}
+									<button
+										type='button'
+										aria-label='Scroll cards left'
+										onClick={() => scrollCards(-1)}>
+										<FontAwesomeIcon icon={faChevronLeft} />
+									</button>
+									<button
+										type='button'
+										aria-label='Scroll cards right'
+										onClick={() => scrollCards(1)}>
+										<FontAwesomeIcon icon={faChevronRight} />
+									</button>
+								</div>
+							)}
+						</div>
+						{openGroup.list && (
+							<OpenCard
+								id='dash-open-card'
+								card={openGroup.list}
+								onSelectBill={setSelectedBillId}
+								showTitle={false}
+							/>
+						)}
+						{openGroup.cards.length > 0 && (
+							<CardStrip
+								cards={openGroup.cards}
+								openId={open?.id ?? null}
+								panelId='dash-open-card'
+								label={openGroup.card.label}
+								listRef={rowRef}
+								onOpen={openCard}
+							/>
+						)}
+						{openGroup.id === 'suggested' && openGroup.cards.length === 0 && topics !== null && (
+							<p className='dash-hint'>
+								{subjects.available
+									? 'Use + to add a card on any subject, or pick topics in Settings → Your topics.'
+									: 'Add topics in Settings → Your topics and each one gets its own card.'}
+							</p>
+						)}
+						{open && (
+							<OpenCard
+								id='dash-open-card'
+								card={open}
+								onSelectBill={setSelectedBillId}
+								onRemove={removeSubject}
+							/>
+						)}
+					</div>
 				)}
 			</section>
 
@@ -1028,31 +1132,6 @@ const DashboardBody = () => {
 							/>
 						))}
 					</ul>
-				)}
-			</section>
-
-			<section
-				className='dash-section'
-				aria-labelledby='dash-record-heading'>
-				<div className='dash-section_head'>
-					<div>
-						<h2 id='dash-record-heading'>Your record</h2>
-						<p>How the bills you voted on turned out.</p>
-					</div>
-				</div>
-				<CardStrip
-					cards={recordCards}
-					openId={openRecord?.id ?? null}
-					panelId='dash-record-card'
-					label='Your record'
-					onOpen={(card) => setRecordOpenId((prev) => (prev === card.id ? null : card.id))}
-				/>
-				{openRecord && (
-					<OpenCard
-						id='dash-record-card'
-						card={openRecord}
-						onSelectBill={setSelectedBillId}
-					/>
 				)}
 			</section>
 
@@ -1110,7 +1189,9 @@ const CardStrip = ({
 					aria-pressed={card.id === openId}
 					aria-controls={panelId}
 					// The faces of an accomplishment card are decorative; this says what's on the back.
-					aria-label={card.win ? `${card.count ?? 'Loading'} ${card.countLabel}` : undefined}
+					aria-label={
+						card.win ? `${card.front ? `${card.front}: ` : ''}${card.count ?? 'Loading'} ${card.countLabel}` : undefined
+					}
 					onClick={() => onOpen(card)}>
 					{card.win ? (
 						// Front: the icon (or the category's name until it has one) and the number. Opening the
@@ -1137,6 +1218,12 @@ const CardStrip = ({
 						</span>
 					) : (
 						<>
+							{card.icon && (
+								<WinIcon
+									name={card.icon}
+									className='dash-card_icon dash-card_icon--corner'
+								/>
+							)}
 							<span className='dash-card_top'>
 								<span className='dash-card_type'>{card.type}</span>
 								<span className='dash-card_label'>{card.label}</span>
@@ -1168,7 +1255,7 @@ const OpenCard = ({
 	/** Accomplishment cards already say what they are on their flipped side. */
 	showTitle?: boolean;
 }) => {
-	const items = card.actions ?? card.rows ?? [];
+	const items = [...(card.actions ?? []), ...(card.rows ?? [])];
 	return (
 		<div
 			id={id}
@@ -1209,15 +1296,18 @@ const OpenCard = ({
 				</ol>
 			)}
 			{card.rows && card.rows.length > 0 && (
-				<ul className='dash-rows'>
-					{card.rows.map((row) => (
-						<BillRow
-							key={row.bill.id}
-							row={row}
-							onSelectBill={onSelectBill}
-						/>
-					))}
-				</ul>
+				<>
+					{card.actions && card.actions.length > 0 && <p className='dash-rows_head'>The rest of your bills</p>}
+					<ul className='dash-rows'>
+						{card.rows.map((row) => (
+							<BillRow
+								key={row.bill.id}
+								row={row}
+								onSelectBill={onSelectBill}
+							/>
+						))}
+					</ul>
+				</>
 			)}
 			{items.length === 0 && card.count !== null && <p className='dash-empty'>{card.empty}</p>}
 		</div>
