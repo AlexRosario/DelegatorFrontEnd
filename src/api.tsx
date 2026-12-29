@@ -504,6 +504,28 @@ export const Requests = {
 		if (!res.ok) throw new Error(`Failed to load your topics (${res.status})`);
 		return ((await res.json()) as { topics: string[] }).topics;
 	},
+	/**
+	 * Your topics with when you last opened each one's dashboard card. `lastSeen` is empty until the
+	 * backend serves it; a topic missing from it has never been opened.
+	 */
+	getMyTopicsSeen: async () => {
+		const res = await fetch(`${API_BASE_URL}/me/topics`, { credentials: 'include' });
+		if (!res.ok) throw new Error(`Failed to load your topics (${res.status})`);
+		const body = (await res.json()) as { topics: string[]; lastSeen?: Record<string, string | null> };
+		return { topics: body.topics, lastSeen: body.lastSeen ?? null };
+	},
+	/** Marks a topic's card opened now. False when the backend doesn't serve this yet (404). */
+	markTopicSeen: async (topic: string) => {
+		const res = await fetch(`${API_BASE_URL}/me/topics/seen`, {
+			method: 'POST',
+			credentials: 'include',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ topic }),
+		});
+		if (res.status === 404) return false;
+		if (!res.ok) throw new Error(`Failed to mark the topic seen (${res.status})`);
+		return true;
+	},
 	setMyTopics: async (topics: string[]) => {
 		const res = await fetch(`${API_BASE_URL}/me/topics`, {
 			method: 'PUT',

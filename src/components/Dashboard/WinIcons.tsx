@@ -111,8 +111,8 @@ const WentYourWay = () => (
 );
 
 /*
- * The take-action groups' round cards. A light bulb for suggestions (ideas for what to act on next), a
- * clock for bills still in progress, a checkered flag for bills that finished.
+ * The take-action groups' cards: a light bulb for suggestions (ideas for what to act on next), a clock
+ * for bills still in progress, a checkered flag for bills that finished.
  */
 
 /** A light bulb with a few rays: an idea for what to act on next. */

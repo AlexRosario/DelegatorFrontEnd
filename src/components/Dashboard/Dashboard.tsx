@@ -172,10 +172,12 @@ type Card = {
 	empty: string;
 	/** Set on cards the reader added, so the open panel can offer "Remove card". */
 	subjectCardId?: number;
+	/** Set on topic cards, so opening one marks it seen. */
+	topic?: string;
 };
 
 type GroupId = 'suggested' | 'progress' | 'concluded';
-/** A card in "what you can take action on" and what it holds. */
+/** A card in "where you can take action" and what it holds. */
 type CardGroup = {
 	id: GroupId;
 	card: Card;
@@ -223,7 +225,14 @@ const useFollowedBills = () => {
 	return bills;
 };
 
-type TopicBills = { topic: string; bills: Bill[]; total: number };
+/** When a card was last opened; its number counts the bills it shows that moved after that. */
+type Seen = { lastSeenAt: string | null };
+
+/** The bill moved after the card was last opened (every bill, if it never was). */
+const isUnseen = (bill: Bill, seenAt: string | null | undefined) =>
+	!seenAt || new Date(bill.latestAction.actionDate) > new Date(seenAt);
+
+type TopicBills = Seen & { topic: string; bills: Bill[]; total: number };
 
 /** Pending bills in each of the reader's topics (Settings → Your topics), most recently moved first. */
 const useTopicBills = (congress: number | string) => {
@@ -238,8 +247,8 @@ const useTopicBills = (congress: number | string) => {
 
 	useEffect(() => {
 		let active = true;
-		Requests.getMyTopics()
-			.then((names) =>
+		Requests.getMyTopicsSeen()
+			.then(({ topics: names, lastSeen }) =>
 				Promise.all(
 					names.map(async (topic) => {
 						const page = await Requests.getBillsFromDb({
@@ -251,7 +260,7 @@ const useTopicBills = (congress: number | string) => {
 							policyArea: topic,
 						});
 						const bills: Bill[] = page.bills ?? [];
-						return { topic, bills, total: page.total ?? bills.length };
+						return { topic, bills, total: page.total ?? bills.length, lastSeenAt: lastSeen?.[topic] ?? null };
 					}),
 				),
 			)
@@ -265,7 +274,14 @@ const useTopicBills = (congress: number | string) => {
 		};
 	}, [congress, reloadKey]);
 
-	return topics;
+	// Opening a topic's card clears its count. Until the backend stores it, that lasts until a reload.
+	const markSeen = (topic: string) => {
+		const now = new Date().toISOString();
+		setTopics((prev) => (prev ?? []).map((t) => (t.topic === topic ? { ...t, lastSeenAt: now } : t)));
+		Requests.markTopicSeen(topic).catch(console.error);
+	};
+
+	return { topics, markSeen };
 };
 
 type SubjectCardBills = DashboardCard & { bills: Bill[] };
@@ -322,7 +338,8 @@ const useSubjectCards = (congress: number | string) => {
 
 	// Opening a card clears its "new" count, here and on the server.
 	const markSeen = (id: number) => {
-		setCards((prev) => (prev ?? []).map((c) => (c.id === id ? { ...c, newCount: 0 } : c)));
+		const now = new Date().toISOString();
+		setCards((prev) => (prev ?? []).map((c) => (c.id === id ? { ...c, newCount: 0, lastSeenAt: now } : c)));
 		Requests.markCardSeen(id).catch(console.error);
 	};
 
@@ -520,7 +537,7 @@ const DashboardBody = () => {
 	const { voteLog, votedBills, congress } = useDisplayBills();
 	const reps = useMemo(() => [...houseReps, ...senators], [houseReps, senators]);
 	const followed = useFollowedBills();
-	const topics = useTopicBills(congress);
+	const { topics, markSeen: markTopicSeen } = useTopicBills(congress);
 	const subjects = useSubjectCards(congress);
 
 	const contacts = useMyContacts();
@@ -803,9 +820,9 @@ const DashboardBody = () => {
 		repsOn,
 	]);
 
-	// What you can act on, in three groups by where a bill is in the process. Each round card holds a
-	// row of square cards: suggestions from the reader's topics and subjects, their bills still in
-	// Congress, and their bills that finished (became law or failed).
+	// What you can act on, in three groups by where a bill is in the process: suggestions from the
+	// reader's topics and subjects (a row of cards), their bills still in Congress (one list, what needs
+	// them first), and their bills that finished (became law or failed).
 	const groups = useMemo((): CardGroup[] => {
 		const followedIds = new Set((followed ?? []).map((b) => b.id));
 		const votedIds = new Set(voteLog.map((v) => v.billId));
@@ -826,49 +843,6 @@ const DashboardBody = () => {
 				.map((bill) => ({ bill, yours: yourVote(bill), reps: repsOn(bill.id) }));
 		const passed = record('Became Law');
 		const failed = record('Failed');
-
-		const suggested: Card[] = [
-			...(topics ?? []).map((t): Card => ({
-				id: `topic-${t.topic}`,
-				type: 'Topic',
-				label: t.topic,
-				count: t.total,
-				countLabel: t.total === 1 ? 'pending bill' : 'pending bills',
-				note: 'Pending bills, most recently moved first. Bills drop off once they pass or fail.',
-				rows: t.bills.map((bill) => ({ bill, yours: yourVote(bill) })),
-				empty: 'No pending bills in this topic right now.',
-			})),
-			...(subjects.cards ?? []).map((c): Card => ({
-				id: `subject-${c.id}`,
-				type: 'Your subject',
-				label: c.label,
-				count: c.newCount,
-				countLabel: c.newCount === 0 ? 'nothing new' : 'new since you looked',
-				note: `${c.total} pending ${c.total === 1 ? 'bill mentions' : 'bills mention'} "${c.query}" in a title, summary or subject. Most recently moved first.`,
-				rows: c.bills.map((bill) => ({ bill, yours: yourVote(bill) })),
-				empty: `No pending bills mention "${c.query}" right now. This card fills in as new ones are introduced.`,
-				subjectCardId: c.id,
-			})),
-		];
-		// Topics have no "seen" mark, so only subject cards add to the count: what's new since you looked.
-		const newSinceLooked = subjects.cards === null ? null : subjects.cards.reduce((n, c) => n + c.newCount, 0);
-
-		// One list for bills still in Congress: what needs you on top, then the rest of your bills.
-		const needsYou = new Set(actions.map((item) => item.billId));
-		const progressList: Card = {
-			id: 'progress-list',
-			type: 'In progress',
-			label: 'In progress',
-			count: followed === null ? null : actions.length,
-			countLabel: '',
-			note: '',
-			actions,
-			rows: inProgress
-				.filter((bill) => !needsYou.has(bill.id))
-				.map((bill) => ({ bill, yours: yourVote(bill), tag: tagOf(bill) })),
-			empty: 'Follow or vote on a bill from its card and it shows up here.',
-		};
-
 		const concluded: Card[] = [
 			{
 				id: 'passed',
@@ -891,10 +865,69 @@ const DashboardBody = () => {
 				empty: 'None of the bills you voted on has failed.',
 			},
 		];
+		// A finished bill's latest action is the one that ended it, so a recent one means it just finished.
+		const finishedThisWeek = [...passed, ...failed].filter(
+			(r) => daysSince(r.bill.latestAction.actionDate) <= WEEK_DAYS,
+		).length;
 
-		const groupCard = (id: GroupId, type: string, label: string, count: number | null, countLabel: string): Card => ({
+		// A topic or subject card shows its most recently moved bills, and its number counts the ones among
+		// them you haven't seen: moved since you last opened the card. Not the whole pending total, which
+		// can run to thousands the card never shows.
+		const unseen = (bills: Bill[], seen: Seen) => bills.filter((b) => isUnseen(b, seen.lastSeenAt)).length;
+		const rowsOf = (bills: Bill[]) => bills.map((bill) => ({ bill, yours: yourVote(bill) }));
+		const newLabel = (n: number) => (n === 0 ? 'nothing new' : 'new since you looked');
+		const suggested: Card[] = [
+			...(topics ?? []).map((t): Card => {
+				const count = unseen(t.bills, t);
+				return {
+					id: `topic-${t.topic}`,
+					type: 'Topic',
+					label: t.topic,
+					count,
+					countLabel: newLabel(count),
+					note: `${t.total} pending ${t.total === 1 ? 'bill' : 'bills'} in this topic; the ${t.bills.length} most recently moved are here. Bills drop off once they pass or fail.`,
+					rows: rowsOf(t.bills),
+					empty: 'No pending bills in this topic right now.',
+					topic: t.topic,
+				};
+			}),
+			...(subjects.cards ?? []).map((c): Card => {
+				const count = unseen(c.bills, c);
+				return {
+					id: `subject-${c.id}`,
+					type: 'Your subject',
+					label: c.label,
+					count,
+					countLabel: newLabel(count),
+					note: `${c.total} pending ${c.total === 1 ? 'bill mentions' : 'bills mention'} "${c.query}" in a title, summary or subject; the ${c.bills.length} most recently moved are here.`,
+					rows: rowsOf(c.bills),
+					empty: `No pending bills mention "${c.query}" right now. This card fills in as new ones are introduced.`,
+					subjectCardId: c.id,
+				};
+			}),
+		];
+		const newSinceLooked =
+			topics === null || subjects.cards === null ? null : suggested.reduce((n, c) => n + (c.count ?? 0), 0);
+
+		// One list for bills still in Congress: what needs you on top, then the rest of your bills.
+		const needsYou = new Set(actions.map((item) => item.billId));
+		const progressList: Card = {
+			id: 'progress-list',
+			type: 'In progress',
+			label: 'In progress',
+			count: followed === null ? null : actions.length,
+			countLabel: '',
+			note: '',
+			actions,
+			rows: inProgress
+				.filter((bill) => !needsYou.has(bill.id))
+				.map((bill) => ({ bill, yours: yourVote(bill), tag: tagOf(bill) })),
+			empty: 'Follow or vote on a bill from its card and it shows up here.',
+		};
+
+		const groupCard = (id: GroupId, label: string, count: number | null, countLabel: string): Card => ({
 			id,
-			type,
+			type: '', // the name and icon say enough
 			label,
 			icon: GROUP_ICON[id],
 			count,
@@ -902,14 +935,10 @@ const DashboardBody = () => {
 			note: '',
 			empty: '',
 		});
-		// A finished bill's latest action is the one that ended it, so a recent one means it just finished.
-		const finishedThisWeek = [...passed, ...failed].filter(
-			(r) => daysSince(r.bill.latestAction.actionDate) <= WEEK_DAYS,
-		).length;
 		return [
 			{
 				id: 'suggested',
-				card: groupCard('suggested', 'From your topics', 'Suggested for you', newSinceLooked, 'new since you looked'),
+				card: groupCard('suggested', 'Suggested for you', newSinceLooked, 'new since you looked'),
 				cards: suggested,
 			},
 			{
@@ -917,7 +946,6 @@ const DashboardBody = () => {
 				card: {
 					...groupCard(
 						'progress',
-						'Your bills',
 						'In progress',
 						followed === null ? null : actions.length,
 						actions.length === 1 ? 'needs you' : 'need you',
@@ -929,13 +957,13 @@ const DashboardBody = () => {
 			},
 			{
 				id: 'concluded',
-				card: groupCard('concluded', 'Your record', 'Concluded', finishedThisWeek, 'finished this past week'),
+				card: groupCard('concluded', 'Concluded', finishedThisWeek, 'finished this past week'),
 				cards: concluded,
 			},
 		];
 	}, [actions, followed, topics, subjects.cards, voteLog, votedBills, yourVote, repsOn]);
 
-	// The open round card (null when closed by clicking it again) and, within it, the open square card.
+	// The open group card (null when closed by clicking it again) and, within it, the open card.
 	const openGroup = groups.find((g) => g.id === groupOpenId) ?? null;
 	const open = openGroup?.cards.find((c) => c.id === squareOpenId[openGroup.id]) ?? null;
 	const openWin = achievements.find((c) => c.id === winOpenId) ?? null;
@@ -949,6 +977,7 @@ const DashboardBody = () => {
 		}
 		setSquare(group, card.id);
 		if (card.subjectCardId && card.count) subjects.markSeen(card.subjectCardId);
+		if (card.topic && card.count) markTopicSeen(card.topic);
 	};
 	const addSubject = async (query: string) => {
 		try {
@@ -988,7 +1017,7 @@ const DashboardBody = () => {
 					wins: achievements
 						.filter((a) => (a.count ?? 0) > 0)
 						.map((a) => ({ count: a.count ?? 0, label: firstPerson(a.countLabel) })),
-					// The categories added under "what you can take action on": topics and subject cards.
+					// The categories added under "where you can take action": topics and subject cards.
 					radar: [...(topics ?? []).map((t) => t.topic), ...(subjects.cards ?? []).map((c) => c.label)],
 					extra: followingLine(),
 				}),
@@ -1042,13 +1071,13 @@ const DashboardBody = () => {
 				className='dash-section dash-section--lead'
 				aria-labelledby='dash-act-heading'>
 				<div className='dash-section_head'>
-					<h2 id='dash-act-heading'>Here's what you can take action on</h2>
+					<h2 id='dash-act-heading'>Here's where you can take action</h2>
 				</div>
 				<CardStrip
 					cards={groups.map((g) => g.card)}
 					openId={openGroup?.id ?? null}
 					panelId='dash-act-group'
-					label='What you can take action on'
+					label='Where you can take action'
 					onOpen={(card) => setGroupOpenId((prev) => (prev === card.id ? null : (card.id as GroupId)))}
 				/>
 				{openGroup && (
@@ -1225,7 +1254,7 @@ const CardStrip = ({
 								/>
 							)}
 							<span className='dash-card_top'>
-								<span className='dash-card_type'>{card.type}</span>
+								{card.type && <span className='dash-card_type'>{card.type}</span>}
 								<span className='dash-card_label'>{card.label}</span>
 							</span>
 							<span>
