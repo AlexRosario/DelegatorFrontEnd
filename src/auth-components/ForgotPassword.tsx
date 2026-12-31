@@ -4,6 +4,7 @@ import toast from 'react-hot-toast';
 import { Requests } from '../api';
 import { useAuthInfo } from '../providers/AuthProvider';
 import { PasswordInput } from './PasswordInput';
+import { RememberMe } from './RememberMe';
 
 // Backend error codes from the password-reset endpoints, in plain words.
 const RESET_ERRORS: Record<string, string> = {
@@ -28,6 +29,7 @@ export const ForgotPassword = () => {
 	const [code, setCode] = useState('');
 	const [password, setPassword] = useState('');
 	const [confirm, setConfirm] = useState('');
+	const [remember, setRemember] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState('');
 	const [cooldown, setCooldown] = useState(0);
@@ -57,7 +59,7 @@ export const ForgotPassword = () => {
 		setBusy(true);
 		setError('');
 		try {
-			const userInfo = await Requests.resetPassword(email.trim(), code, password);
+			const userInfo = await Requests.resetPassword(email.trim(), code, password, remember);
 			// The session cookie was set by the reset call; every other session was signed out.
 			localStorage.setItem('user', JSON.stringify(userInfo));
 			setUser(userInfo);
@@ -159,6 +161,10 @@ export const ForgotPassword = () => {
 								onChange={(e) => setConfirm(e.target.value)}
 							/>
 						</div>
+						<RememberMe
+							checked={remember}
+							onChange={setRemember}
+						/>
 						{error && (
 							<p
 								className='verify-code_error'

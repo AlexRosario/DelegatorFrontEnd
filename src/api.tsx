@@ -81,12 +81,12 @@ export const Requests = {
 	// Sign-up step 2: the emailed 6-digit code. Success creates the account and sets the
 	// session cookie (so credentials must be included). Throws the server's error code,
 	// with attemptsLeft attached for a wrong code.
-	verifySignup: async (pendingId: string, code: string): Promise<User> => {
+	verifySignup: async (pendingId: string, code: string, remember = false): Promise<User> => {
 		const res = await fetch(`${API_BASE_URL}/auth/register/verify`, {
 			method: 'POST',
 			credentials: 'include',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ pendingId, code }),
+			body: JSON.stringify({ pendingId, code, remember }),
 		});
 		const body = await res.json().catch(() => ({}));
 		if (!res.ok) throw Object.assign(new Error(body.message ?? `verify_failed_${res.status}`), body);
@@ -106,12 +106,12 @@ export const Requests = {
 	},
 	// Step 2: code + new password. Success signs out every other session and signs this one in
 	// (session cookie, so credentials must be included). Throws the server's error code.
-	resetPassword: async (email: string, code: string, newPassword: string): Promise<User> => {
+	resetPassword: async (email: string, code: string, newPassword: string, remember = false): Promise<User> => {
 		const res = await fetch(`${API_BASE_URL}/auth/password/reset`, {
 			method: 'POST',
 			credentials: 'include',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ email, code, newPassword }),
+			body: JSON.stringify({ email, code, newPassword, remember }),
 		});
 		const body = await res.json().catch(() => ({}));
 		if (!res.ok) throw new Error(body.message ?? `reset_failed_${res.status}`);
@@ -128,7 +128,7 @@ export const Requests = {
 			throw Object.assign(new Error(body.message ?? `resend_failed_${res.status}`), body); // keeps retryAfter
 		}
 	},
-	async loginUser(credentials: { username: string; password: string }) {
+	async loginUser(credentials: { username: string; password: string; remember: boolean }) {
 		try {
 			const response = await fetch(`${API_BASE_URL}/auth/login`, {
 				method: 'POST',
@@ -165,6 +165,14 @@ export const Requests = {
 		const body = await res.json().catch(() => ({}));
 		if (res.status === 401 && body.message !== 'invalid_password') throw new Error('login_required');
 		throw new Error(body.message || `delete_failed_${res.status}`);
+	},
+	// Whether the session cookie is still good: the user on 200, null on 401 (expired, past the 30-day limit,
+	// or ended by a password reset). Anything else throws, so a network blip never signs anyone out.
+	getSession: async (signal?: AbortSignal): Promise<User | null> => {
+		const res = await fetch(`${API_BASE_URL}/me`, { credentials: 'include', signal });
+		if (res.status === 401) return null;
+		if (!res.ok) throw new Error(`session_check_failed_${res.status}`);
+		return ((await res.json()) as { userInfo: User }).userInfo;
 	},
 	// The session cookie is httpOnly — only the server can clear it.
 	logout: async () => {

@@ -4,10 +4,12 @@ import toast from 'react-hot-toast';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthInfo } from '../providers/AuthProvider';
 import { PasswordInput } from './PasswordInput';
+import { RememberMe } from './RememberMe';
 
 export const SignIn = () => {
   const [name, setName] = useState('');
   const [pWord, setPWord] = useState('');
+  const [remember, setRemember] = useState(false);
   const { setUser } = useAuthInfo();
 
   const location = useLocation();
@@ -21,7 +23,7 @@ export const SignIn = () => {
   }, [location.state]);
 
   const handleSignIn = async () => {
-    await Requests.loginUser({ username: name, password: pWord })
+    await Requests.loginUser({ username: name, password: pWord, remember })
       .then(async (data) => {
         if (!data) {
           throw new Error('User not found or incorrect password');
@@ -75,6 +77,8 @@ export const SignIn = () => {
           value={pWord}
           onChange={(e) => setPWord(e.target.value)}
         />
+
+        <RememberMe checked={remember} onChange={setRemember} />
 
         <button type="submit">Sign In</button>
         <Link to="/forgot-password" className="sign-in-forgot">

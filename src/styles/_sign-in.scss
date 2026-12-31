@@ -195,3 +195,31 @@
 		text-decoration: underline;
 	}
 }
+
+/* "Keep me signed in" (RememberMe): sign-in, sign-up's code step and password reset. The class plus the
+   type selector outrank .sign-in-field's text-field styling. */
+.remember-me {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.55rem;
+	text-align: left;
+	font-size: 0.85rem;
+	color: var(--text);
+	cursor: pointer;
+
+	input[type='checkbox'] {
+		width: auto;
+		margin: 2px 0 0;
+		padding: 0;
+		flex-shrink: 0;
+		accent-color: var(--lightblue);
+		cursor: pointer;
+	}
+
+	small {
+		display: block;
+		margin-top: 2px;
+		font-size: 0.75rem;
+		color: var(--ink-muted);
+	}
+}

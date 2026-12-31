@@ -57,7 +57,12 @@ We may also disclose data if the law requires it, such as a valid court order.
 
 ## Cookies and browser storage
 
-Delegator uses one cookie: a sign-in cookie that keeps you logged in for up to 24 hours. Your browser's scripts can't read it, and it isn't used for tracking or ads.
+Delegator uses one cookie: a sign-in cookie that keeps you logged in. How long it lasts is up to you when you sign in:
+
+- **Normally**, it's deleted when you close your browser, and it stops working 24 hours after you sign in in any case.
+- **If you check "Keep me signed in"**, it lasts 7 days and renews while you keep using Delegator. If you don't use Delegator for 7 days, you're signed out. You have to sign in again 30 days after you first signed in, however often you use it. Only choose this on a device you don't share.
+
+Your browser's scripts can't read this cookie, and it isn't used for tracking or ads. Signing out deletes it, and changing your password signs you out everywhere.
 
 Your browser also stores your user number, username, whether your email is verified, and your representatives' public profiles, so pages load faster. Your votes and address are never stored in your browser; they're fetched from our server when needed. Signing out or deleting your account clears this storage.
 

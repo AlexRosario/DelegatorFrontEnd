@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Requests } from '../api';
 import type { User } from '../types';
+import { RememberMe } from './RememberMe';
 
 // Backend error codes from the signup-code endpoints, in plain words.
 const CODE_ERRORS: Record<string, string> = {
@@ -37,6 +38,7 @@ export const VerifyCode = ({
 	onBack: (reason?: string) => void; // back to the form, e.g. to fix the email; reason is shown there
 }) => {
 	const [code, setCode] = useState('');
+	const [remember, setRemember] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState('');
 	const [cooldown, setCooldown] = useState(RESEND_COOLDOWN_S);
@@ -53,7 +55,7 @@ export const VerifyCode = ({
 		setBusy(true);
 		setError('');
 		try {
-			onVerified(await Requests.verifySignup(pendingId, code));
+			onVerified(await Requests.verifySignup(pendingId, code, remember));
 		} catch (err) {
 			const { message, attemptsLeft } = err as Error & { attemptsLeft?: number };
 			if (START_OVER[message]) return onBack(START_OVER[message]);
@@ -105,6 +107,10 @@ export const VerifyCode = ({
 					onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
 				/>
 			</div>
+			<RememberMe
+				checked={remember}
+				onChange={setRemember}
+			/>
 			{error && (
 				<p
 					className='verify-code_error'
