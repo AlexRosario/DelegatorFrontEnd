@@ -12,6 +12,8 @@ import { CardConflict, Requests } from '../../api';
 import { useAlignment, alignmentRing } from '../../hooks/useAlignment';
 import type { AlignmentEntry } from '../../hooks/useAlignment';
 import { billStillInCongress } from '../../utils/passage-utils';
+import { practicalMembers, presidentAhead } from '../../utils/practical-reps';
+import { contactKey, PRESIDENT, useContacts } from '../../hooks/useContacts';
 import { repRoleLine } from '../../utils/rep-utils';
 import { RepProfileModal } from '../RepComponents/RepProfile';
 import { SelectedBill, WhatsMoving, WhatsMovingList } from '../WhatsMoving/WhatsMoving';
@@ -58,19 +60,7 @@ export const Dashboard = () => (
 	</div>
 );
 
-// How recent a rep's disagreement or a followed bill's move must be to ask for action.
-const DISAGREEMENT_DAYS = 30;
-const MOVED_DAYS = 7;
 const WEEK_DAYS = 7;
-
-type ActionItem = {
-	key: string;
-	kind: 'changed' | 'disagree' | 'moving';
-	billId: string;
-	title: string;
-	why: string;
-	actionLabel: string;
-};
 
 /** How one of the reader's reps voted on a bill, for the record rows. */
 type RepPosition = { id: string; name: string; label: string; matched: boolean | null };
@@ -84,6 +74,8 @@ type CardRow = {
 	reps?: RepPosition[];
 	/** "First vote" or "Changed vote", on the bills-you-voted-on card. */
 	tag?: string;
+	/** What's left to do on the bill, until done; its card pulses them when opened (In progress). */
+	todos?: string[];
 	history?: HistoryEvent[];
 };
 
@@ -167,8 +159,9 @@ type Card = {
 	icon?: WinIconName;
 	/** An accomplishment's name on the front of its card when it has no icon yet ("Bills you voted on"). */
 	front?: string;
-	actions?: ActionItem[];
 	rows?: CardRow[];
+	/** In progress: your bills with nothing to do right now, folded under one line below the rest. */
+	waiting?: CardRow[];
 	empty: string;
 	/** Set on cards the reader added, so the open panel can offer "Remove card". */
 	subjectCardId?: number;
@@ -196,12 +189,6 @@ const GROUP_NOTE: Record<GroupId, string> = {
 	suggested: "From your topics and the subjects you add. Subject cards count what's new since you looked.",
 	progress: 'Bills you follow or voted on that are still in Congress. What needs you comes first.',
 	concluded: 'How the bills you voted on turned out.',
-};
-
-const KIND_LABEL: Record<ActionItem['kind'], string> = {
-	moving: 'Still moving',
-	disagree: 'Your rep voted differently',
-	changed: 'Changed since you voted',
 };
 
 const byLatestAction = (a: Bill, b: Bill) => b.latestAction.actionDate.localeCompare(a.latestAction.actionDate);
@@ -560,60 +547,30 @@ const DashboardBody = () => {
 	const [selectedBillId, setSelectedBillId] = useState<string | null>(null);
 	const rowRef = useRef<HTMLUListElement | null>(null);
 
-	const actions = useMemo(() => {
-		const items: ActionItem[] = [];
-		const votedIds = new Set(voteLog.map((v) => v.billId));
-
-		// Followed bills that moved lately and can still be shaped.
-		for (const bill of followed ?? []) {
-			if (votedIds.has(bill.id) || !billStillInCongress(bill.stage)) continue;
-			// Ceremonial naming bills (post offices, federal buildings) don't need anyone. The other items
-			// here come from the reader's own votes, and a bill they voted on mattered to them, so only
-			// this one filters.
-			if (isNamingBill(bill.title)) continue;
-			if (daysSince(bill.latestAction.actionDate) > MOVED_DAYS) continue;
-			items.push({
-				key: `moving-${bill.id}`,
-				kind: 'moving',
-				billId: bill.id,
-				title: `${billLabel(bill)} moved: ${bill.latestAction.text}`,
-				why: `You follow ${bill.title}. You haven't voted on it yet.`,
-				actionLabel: 'Vote on it',
-			});
-		}
-
-		// A rep's recorded vote that went the other way, while the bill is still recent.
-		for (const member of reps) {
-			for (const entry of repVotes[member.bioguideId ?? member.id] ?? []) {
-				if (entry.kind !== 'recorded' || entry.matched !== false || !entry.bill) continue;
-				if (daysSince(entry.bill.latestAction.actionDate) > DISAGREEMENT_DAYS) continue;
-				items.push({
-					key: `disagree-${member.bioguideId}-${entry.billId}`,
-					kind: 'disagree',
-					billId: entry.billId,
-					title: `${member.name} voted ${entry.position} on ${billLabel(entry.bill)}`,
-					why: `You voted ${entry.userVote} on ${entry.bill.title}.`,
-					actionLabel: 'Tell them',
-				});
-			}
-		}
-
-		// Bills with new actions since the reader voted (the same check as the bill card's vote buttons).
-		for (const vote of voteLog) {
-			const bill = votedBills.find((b) => b.id === vote.billId);
-			if (!bill || !billStillInCongress(bill.stage)) continue;
-			if (new Date(bill.latestAction.actionDate) <= new Date(vote.date)) continue;
-			items.push({
-				key: `changed-${bill.id}`,
-				kind: 'changed',
-				billId: bill.id,
-				title: `${billLabel(bill)} has new actions since you voted`,
-				why: `You voted ${vote.vote} on ${formatDay(vote.date)}. Latest: ${bill.latestAction.text}`,
-				actionLabel: 'Review your vote',
-			});
-		}
-		return items;
-	}, [followed, reps, repVotes, voteLog, votedBills]);
+	// What's left on a bill, by the same rule as Pending Actions: a vote, and a message to each member
+	// whose chamber still has a vote ahead, or to the President while it's on their desk
+	// (utils/practical-reps). Each clears once done.
+	const { contacted, loaded: contactsLoaded } = useContacts(user.username);
+	// Bills whose card the reader opened after their latest action, so "review your vote" clears. Held in
+	// memory for the visit, like votes; the bill's latest action date is kept so a newer one asks again.
+	const [reviewed, setReviewed] = useState<Record<string, string>>({});
+	const needsOf = useCallback(
+		(bill: Bill) => {
+			const vote = voteLog.find((v) => v.billId === bill.id);
+			return {
+				// A followed ceremonial naming bill (post offices, federal buildings) doesn't need the reader's vote.
+				vote: !vote && !isNamingBill(bill.title),
+				// New actions since they voted: the bill may now be one they'd vote on differently.
+				review:
+					!!vote &&
+					new Date(bill.latestAction.actionDate) > new Date(vote.date) &&
+					reviewed[bill.id] !== bill.latestAction.actionDate,
+				writeTo: practicalMembers(bill, reps).filter((m) => !contacted.has(contactKey(bill.id, m.bioguideId))),
+				president: presidentAhead(bill) && !contacted.has(contactKey(bill.id, PRESIDENT)),
+			};
+		},
+		[voteLog, reps, contacted, reviewed],
+	);
 
 	const yourVote = useCallback(
 		(bill: Bill) => {
@@ -909,20 +866,33 @@ const DashboardBody = () => {
 		const newSinceLooked =
 			topics === null || subjects.cards === null ? null : suggested.reduce((n, c) => n + (c.count ?? 0), 0);
 
-		// One list for bills still in Congress: what needs you on top, then the rest of your bills.
-		const needsYou = new Set(actions.map((item) => item.billId));
+		// Bills still in Congress where the reader can do something now, each row saying what. They pulse on
+		// the bill's card when opened. Bills with nothing to do right now fold under one line at the bottom,
+		// and come back up on their own when there's something again (the other chamber, a veto).
+		const progressRows = inProgress.map((bill): CardRow => {
+			const need = needsOf(bill);
+			const writeTo = [...need.writeTo.map(repShortName), ...(need.president ? ['the President'] : [])];
+			const todos = [
+				...(need.vote ? ['Vote on it'] : []),
+				...(need.review ? ['New actions since you voted: review your vote'] : []),
+				...(writeTo.length > 0 ? [`Write to ${writeTo.join(', ')}`] : []),
+			];
+			return { bill, yours: yourVote(bill), tag: tagOf(bill), todos };
+		});
+		const needYou = progressRows.filter((r) => r.todos!.length > 0);
+		const needsYouCount = followed === null || !contactsLoaded ? null : needYou.length;
 		const progressList: Card = {
 			id: 'progress-list',
 			type: 'In progress',
 			label: 'In progress',
-			count: followed === null ? null : actions.length,
+			count: needsYouCount,
 			countLabel: '',
 			note: '',
-			actions,
-			rows: inProgress
-				.filter((bill) => !needsYou.has(bill.id))
-				.map((bill) => ({ bill, yours: yourVote(bill), tag: tagOf(bill) })),
-			empty: 'Follow or vote on a bill from its card and it shows up here.',
+			rows: needYou,
+			waiting: progressRows.filter((r) => r.todos!.length === 0),
+			empty: inProgress.length
+				? 'Nothing needs you right now.'
+				: 'Follow or vote on a bill from its card and it shows up here.',
 		};
 
 		const groupCard = (id: GroupId, label: string, count: number | null, countLabel: string): Card => ({
@@ -938,19 +908,13 @@ const DashboardBody = () => {
 		return [
 			{
 				id: 'suggested',
-				card: groupCard('suggested', 'Suggested for you', newSinceLooked, 'new since you looked'),
+				card: { ...groupCard('suggested', 'Suggested for you', newSinceLooked, 'new since you looked'), dark: true },
 				cards: suggested,
 			},
 			{
 				id: 'progress',
 				card: {
-					...groupCard(
-						'progress',
-						'In progress',
-						followed === null ? null : actions.length,
-						actions.length === 1 ? 'needs you' : 'need you',
-					),
-					dark: true,
+					...groupCard('progress', 'In progress', needsYouCount, needsYouCount === 1 ? 'needs you' : 'need you'),
 				},
 				cards: [],
 				list: progressList,
@@ -961,12 +925,28 @@ const DashboardBody = () => {
 				cards: concluded,
 			},
 		];
-	}, [actions, followed, topics, subjects.cards, voteLog, votedBills, yourVote, repsOn]);
+	}, [needsOf, contactsLoaded, followed, topics, subjects.cards, voteLog, votedBills, yourVote, repsOn]);
 
 	// The open group card (null when closed by clicking it again) and, within it, the open card.
 	const openGroup = groups.find((g) => g.id === groupOpenId) ?? null;
 	const open = openGroup?.cards.find((c) => c.id === squareOpenId[openGroup.id]) ?? null;
 	const openWin = achievements.find((c) => c.id === winOpenId) ?? null;
+	// The bill opened from a row pulses what's left on it, as on Pending Actions.
+	const selectedKnown = selectedBillId ? knownBills.find((b) => b.id === selectedBillId) : undefined;
+	const selectedNeed = selectedKnown ? needsOf(selectedKnown) : null;
+	const selectedNeeds = selectedNeed
+		? {
+				vote: selectedNeed.vote || selectedNeed.review,
+				message: selectedNeed.writeTo.length > 0 || selectedNeed.president,
+			}
+		: undefined;
+	// Closing a card the reader opened to review their vote counts as reviewed. On close, not open, so the
+	// vote buttons still pulse while it's up.
+	const closeSelected = () => {
+		if (selectedKnown && selectedNeed?.review)
+			setReviewed((prev) => ({ ...prev, [selectedKnown.id]: selectedKnown.latestAction.actionDate }));
+		setSelectedBillId(null);
+	};
 	const setSquare = (group: GroupId, id: string | null) => setSquareOpenId((prev) => ({ ...prev, [group]: id }));
 	const openCard = (card: Card) => {
 		if (!openGroup) return;
@@ -1183,7 +1163,8 @@ const DashboardBody = () => {
 			{selectedBillId && (
 				<SelectedBill
 					billId={selectedBillId}
-					onClose={() => setSelectedBillId(null)}
+					onClose={closeSelected}
+					needs={selectedNeeds}
 				/>
 			)}
 		</main>
@@ -1284,7 +1265,8 @@ const OpenCard = ({
 	/** Accomplishment cards already say what they are on their flipped side. */
 	showTitle?: boolean;
 }) => {
-	const items = [...(card.actions ?? []), ...(card.rows ?? [])];
+	const [showWaiting, setShowWaiting] = useState(false);
+	const waitingId = `${id}-waiting`;
 	return (
 		<div
 			id={id}
@@ -1307,45 +1289,51 @@ const OpenCard = ({
 					)}
 				</div>
 			</div>
-			{card.actions && card.actions.length > 0 && (
-				<ol className='dash-actions'>
-					{card.actions.map((item) => (
-						<li key={item.key}>
-							<p className={`dash-actions_kind dash-actions_kind--${item.kind}`}>{KIND_LABEL[item.kind]}</p>
-							<h3>{item.title}</h3>
-							<p className='dash-actions_why'>{item.why}</p>
-							<button
-								type='button'
-								className='feed-cta feed-cta--primary'
-								onClick={() => onSelectBill(item.billId)}>
-								{item.actionLabel}
-							</button>
-						</li>
-					))}
-				</ol>
-			)}
 			{card.rows && card.rows.length > 0 && (
+				<ul className='dash-rows'>
+					{card.rows.map((row) => (
+						<BillRow
+							key={row.bill.id}
+							row={row}
+							onSelectBill={onSelectBill}
+						/>
+					))}
+				</ul>
+			)}
+			{card.rows?.length === 0 && card.count !== null && <p className='dash-empty'>{card.empty}</p>}
+			{card.waiting && card.waiting.length > 0 && (
 				<>
-					{card.actions && card.actions.length > 0 && <p className='dash-rows_head'>The rest of your bills</p>}
-					<ul className='dash-rows'>
-						{card.rows.map((row) => (
-							<BillRow
-								key={row.bill.id}
-								row={row}
-								onSelectBill={onSelectBill}
-							/>
-						))}
-					</ul>
+					<button
+						type='button'
+						className='dash-waiting_toggle'
+						aria-expanded={showWaiting}
+						aria-controls={waitingId}
+						onClick={() => setShowWaiting((open) => !open)}>
+						{card.waiting.length} {card.waiting.length === 1 ? 'bill' : 'bills'} waiting on their next step
+						{showWaiting ? ' · hide' : ' · show'}
+					</button>
+					{showWaiting && (
+						<ul
+							id={waitingId}
+							className='dash-rows'>
+							{card.waiting.map((row) => (
+								<BillRow
+									key={row.bill.id}
+									row={row}
+									onSelectBill={onSelectBill}
+								/>
+							))}
+						</ul>
+					)}
 				</>
 			)}
-			{items.length === 0 && card.count !== null && <p className='dash-empty'>{card.empty}</p>}
 		</div>
 	);
 };
 
 /** A bill in an open card. On the voted card it also says first vote or changed vote, and can open its history. */
 const BillRow = ({ row, onSelectBill }: { row: CardRow; onSelectBill: (billId: string) => void }) => {
-	const { bill, yours, reps, tag, history } = row;
+	const { bill, yours, reps, tag, history, todos } = row;
 	const [showHistory, setShowHistory] = useState(false);
 	const historyId = `dash-history-${bill.id}`;
 	return (
@@ -1362,6 +1350,17 @@ const BillRow = ({ row, onSelectBill }: { row: CardRow; onSelectBill: (billId: s
 				<span className='dash-rows_latest'>
 					Latest action <b>{formatDay(bill.latestAction.actionDate)}</b>
 				</span>
+				{todos && todos.length > 0 && (
+					<span className='dash-rows_todos'>
+						{todos.map((todo) => (
+							<span
+								key={todo}
+								className='dash-rows_todo'>
+								{todo}
+							</span>
+						))}
+					</span>
+				)}
 				{reps && reps.length > 0 && (
 					<span className='dash-rows_reps'>
 						{reps.map((r) => (
@@ -1436,6 +1435,13 @@ const ACCENT: keyof typeof ACCENT_OPTIONS = 3;
  * It spans their 0–64 grid in user space: a bounding-box gradient would vanish on a perfectly
  * straight stroke.
  */
+const onInk = (color: string) =>
+	color
+		.replaceAll('var(--lightblue)', 'var(--ink-lightblue)')
+		.replaceAll('var(--red)', 'var(--ink-red)')
+		.replaceAll('var(--ink)', 'var(--on-ink)')
+		.replaceAll('var(--surface)', 'var(--ink)');
+
 const PastelGradient = () => (
 	<svg
 		className='dash-defs'
@@ -1454,6 +1460,23 @@ const PastelGradient = () => (
 						key={stop.offset}
 						offset={stop.offset}
 						style={{ stopColor: stop.color }}
+					/>
+				))}
+			</linearGradient>
+			{/* The same gradient for icons on the dark card: the other theme's blue and rust, which were
+			    picked to read on a background of that shade. */}
+			<linearGradient
+				id='dash-pastel-ink'
+				gradientUnits='userSpaceOnUse'
+				x1='0'
+				y1='0'
+				x2='64'
+				y2='0'>
+				{ACCENT_OPTIONS[ACCENT].map((stop) => (
+					<stop
+						key={stop.offset}
+						offset={stop.offset}
+						style={{ stopColor: onInk(stop.color) }}
 					/>
 				))}
 			</linearGradient>

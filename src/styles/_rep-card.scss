@@ -2,10 +2,31 @@
 
 .rep-section {
 	padding: 20px;
+}
 
-	.selectors {
-		display: none;
+// "119th Congress" with the chamber dropdown beside it; the search count wraps onto its own line.
+.repChamber {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: center;
+	gap: 8px 16px;
+
+	h2 {
+		margin: 0;
 	}
+
+	.rep-chamber-select {
+		flex: none;
+	}
+}
+
+.rep-search_note {
+	flex-basis: 100%;
+	margin: 0;
+	text-align: center;
+	font-size: 13px;
+	color: var(--ink-muted);
 }
 
 .reps {

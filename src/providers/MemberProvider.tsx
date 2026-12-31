@@ -10,6 +10,9 @@ type MemberContextType = {
 	houseReps: CongressMember[];
 	chamber: string;
 	setChamber: (chamber: string) => void;
+	/** Rep search text (typed in the sidebar, applied on the reps page); empty shows the reader's own reps. */
+	repQuery: string;
+	setRepQuery: (repQuery: string) => void;
 	representatives: CongressMember[];
 	/** Optional past-reps section shown below the current reps (one at a time, or none). */
 	pastView: PastView;
@@ -25,6 +28,7 @@ export const MemberProvider = ({ children }: { children: ReactNode }) => {
 	const [senators, setSenators] = useState<CongressMember[]>([]);
 	const [houseReps, setHouseReps] = useState<CongressMember[]>([]);
 	const [chamber, setChamber] = useState('');
+	const [repQuery, setRepQuery] = useState('');
 	const [pastView, setPastView] = useState<PastView>('none');
 	const { user } = useAuthInfo();
 	const userId = user.id;
@@ -101,6 +105,8 @@ export const MemberProvider = ({ children }: { children: ReactNode }) => {
 				houseReps,
 				chamber,
 				setChamber,
+				repQuery,
+				setRepQuery,
 				representatives: representatives.current,
 				pastView,
 				setPastView,

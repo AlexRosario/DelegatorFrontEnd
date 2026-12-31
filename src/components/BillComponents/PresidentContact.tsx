@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { Bill } from '../../types';
+import { Requests } from '../../api';
+import { markContacted, PRESIDENT } from '../../hooks/useContacts';
 
 /*
  * "Tell the President": shown in the contact window while a bill is before the
@@ -59,7 +61,17 @@ export const PresidentContact = ({ bill, stance }: { bill: Bill; stance?: 'Yes' 
 		setDraftOpen(!draftOpen);
 	};
 
+	// Copying the draft or tapping the comment line is the moment of intent, as with members. Marked here
+	// at once so Pending Actions clears this visit even before the backend records it.
+	const noteContact = () => {
+		markContacted(bill.id, PRESIDENT);
+		Requests.recordPresidentContact(bill.id).catch((err) =>
+			console.warn('President contact not recorded:', err instanceof Error ? err.message : err),
+		);
+	};
+
 	const copyAndOpen = async () => {
+		noteContact();
 		try {
 			await navigator.clipboard.writeText(draft);
 			setCopied(true);
@@ -85,7 +97,11 @@ export const PresidentContact = ({ bill, stance }: { bill: Bill; stance?: 'Yes' 
 						<span className='contact-member-party'>Office of Presidential Correspondence</span>
 					</div>
 					<div className='contact-member-actions'>
-						<a href={COMMENT_LINE_TEL}>📞 {WHITE_HOUSE_COMMENT_LINE}</a>
+						<a
+							href={COMMENT_LINE_TEL}
+							onClick={noteContact}>
+							📞 {WHITE_HOUSE_COMMENT_LINE}
+						</a>
 						<button
 							type='button'
 							className='contact-email-button'

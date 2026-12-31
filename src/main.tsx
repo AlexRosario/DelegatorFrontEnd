@@ -21,7 +21,7 @@ import { initTheme } from './theme';
 initTheme();
 
 // Bump when the matching doc changes.
-const PRIVACY_UPDATED = 'December 17, 2026';
+const PRIVACY_UPDATED = 'December 30, 2026';
 const TERMS_UPDATED = 'December 7, 2026';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(

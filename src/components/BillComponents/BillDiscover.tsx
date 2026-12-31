@@ -6,12 +6,18 @@ import { useDisplayBills } from '../../providers/BillProvider';
 import { BillFeed } from './BillFeed';
 import { RepStrip } from '../RepComponents/RepStrip';
 import { PillSelect } from '../PillSelect';
+import { BillWordSearch, type WordSort } from './BillWordSearch';
 import { BILL_FACETS, BILL_SORTS, facetCount, type BillFacetCounts, type BillSort } from '../../constants/billFacets';
 
 export const BillDiscover = () => {
 	const [searchedBill, setSearchedBill] = useState<Bill | null>(null);
 	const [billNumber, setBillNumber] = useState('');
 	const [billType, setBillType] = useState('hr');
+	// Bill search finds one bill by its number, or many by the words they're about.
+	const [searchBy, setSearchBy] = useState<'number' | 'words'>('number');
+	const [words, setWords] = useState('');
+	// Its own sort: best matches first suits a search, unlike the Hopper's newest-first.
+	const [wordSort, setWordSort] = useState<WordSort>('relevance');
 	const billTypeArray = ['hr', 's', 'hjres', 'sjres', 'hconres', 'sconres', 'hres', 'sres'];
 	const isNumeric = (billNumber: string) => {
 		return /^\d+$/.test(billNumber) && billNumber.length > 0;
@@ -44,6 +50,16 @@ export const BillDiscover = () => {
 
 		if (searchType === 'hopper') {
 			return <BillFeed />;
+		}
+
+		if (searchBy === 'words') {
+			return (
+				<BillWordSearch
+					congress={congress}
+					words={words}
+					sort={wordSort}
+				/>
+			);
 		}
 
 		if (searchedBill && billNumberNotBlank) {
@@ -94,6 +110,23 @@ export const BillDiscover = () => {
 			<div className='search-options'>
 				<div className='selectors'>
 					{searchType === 'bill-number' && (
+						<div
+							className='search-by'
+							role='group'
+							aria-label='Search bills by'>
+							{(['number', 'words'] as const).map((mode) => (
+								<button
+									type='button'
+									key={mode}
+									className={`selector ${searchBy === mode ? 'active' : ''}`}
+									aria-pressed={searchBy === mode}
+									onClick={() => setSearchBy(mode)}>
+									{mode === 'number' ? 'Number' : 'Words'}
+								</button>
+							))}
+						</div>
+					)}
+					{searchType === 'bill-number' && searchBy === 'number' && (
 						<>
 							<PillSelect
 								label='Bill type'
@@ -107,12 +140,34 @@ export const BillDiscover = () => {
 								className='pill-input'
 								aria-label='Bill number'
 								placeholder='Search for bills by number'
+								value={billNumber}
 								onChange={(e) => {
 									if (e.target.value === '') {
 										setSearchedBill(null);
 									}
 									return setBillNumber(e.target.value);
 								}}
+							/>
+						</>
+					)}
+					{searchType === 'bill-number' && searchBy === 'words' && (
+						<>
+							<input
+								type='search'
+								className='pill-input bill-words-input'
+								aria-label='Search bills by words in their titles, summaries, subjects or text'
+								placeholder='Search bills by words or subject'
+								value={words}
+								onChange={(e) => setWords(e.target.value)}
+							/>
+							<PillSelect
+								label='Sort results'
+								value={wordSort}
+								options={[
+									{ value: 'relevance', label: 'Best match' },
+									...BILL_SORTS.map(([value, label]) => ({ value, label })),
+								]}
+								onChange={(sort) => setWordSort(sort as WordSort)}
 							/>
 						</>
 					)}

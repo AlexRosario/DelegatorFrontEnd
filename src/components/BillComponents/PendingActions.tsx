@@ -5,14 +5,15 @@ import { useAuthInfo } from '../../providers/AuthProvider';
 import { useDisplayBills } from '../../providers/BillProvider';
 import { useDisplayMember } from '../../providers/MemberProvider';
 import { useFollows } from '../../hooks/useFollows';
-import { useContacts, contactKey } from '../../hooks/useContacts';
-import { billStillInCongress } from '../../utils/passage-utils';
+import { useContacts, contactKey, PRESIDENT } from '../../hooks/useContacts';
+import { practicalMembers, presidentAhead } from '../../utils/practical-reps';
 import BillCard from './BillCard';
 
 /*
  * Pending Actions: every bill the reader voted on, followed or messaged about, until they've
- * done everything they still can: vote, and message each of their current members while the
- * bill is still in Congress (not law, not failed). Only verified readers can vote or message.
+ * done everything they still can: vote, and message each of their members whose chamber still has a
+ * vote ahead on it, or the President while it's on their desk (utils/practical-reps). Only verified readers
+ * can vote or message.
  */
 export const PendingActions = () => {
 	const { user } = useAuthInfo();
@@ -54,7 +55,9 @@ export const PendingActions = () => {
 
 	const needs = (bill: Bill) => ({
 		vote: !voted.has(bill.id),
-		message: billStillInCongress(bill.stage) && members.some((m) => !contacted.has(contactKey(bill.id, m.bioguideId))),
+		message:
+			practicalMembers(bill, members).some((m) => !contacted.has(contactKey(bill.id, m.bioguideId))) ||
+			(presidentAhead(bill) && !contacted.has(contactKey(bill.id, PRESIDENT))),
 	});
 
 	const ready = contactsLoaded && missing.length === 0;
@@ -74,8 +77,9 @@ export const PendingActions = () => {
 	return (
 		<div className='pending-actions'>
 			<p className='pending-actions_note'>
-				Bills you've voted on, followed or messaged about, until you've voted and messaged each of your members. What's
-				left on each bill is highlighted. Once a bill becomes law or fails, only the vote is left.
+				Bills you've voted on, followed or messaged about, until you've voted and messaged each of your members who
+				still has a vote ahead on it, or the President while it's on their desk. What's left on each bill is
+				highlighted. Once a bill becomes law or fails, only the vote is left.
 			</p>
 			{visible.length === 0 ? (
 				<p className='pending-actions_note'>You're all caught up.</p>

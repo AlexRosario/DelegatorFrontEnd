@@ -20,6 +20,9 @@ const snapshot = () => contacted;
 
 export const contactKey = (billId: string, bioguideId: string) => `${billId}|${bioguideId}`;
 
+/** Stands in for a bioguide id when the reader wrote to the President (GET /me/contacts uses the same). */
+export const PRESIDENT = 'president';
+
 /** Called after the server records a message, so Pending Actions updates without a refetch. */
 export const markContacted = (billId: string, bioguideId: string) => {
 	const key = contactKey(billId, bioguideId);

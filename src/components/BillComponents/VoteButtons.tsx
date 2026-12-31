@@ -251,7 +251,9 @@ export const VoteButtons = ({ bill, highlight = false }: { bill: Bill; highlight
 		<div className='vote-container'>
 			<div
 				className={`vote-buttons${highlight ? ' needs-action' : ''}${isSubmitting ? ' is-submitting' : ''}`}
-				title={highlight ? 'Still to do: vote on this bill' : undefined}>
+				title={
+					highlight ? (currentVote ? 'Still to do: review your vote' : 'Still to do: vote on this bill') : undefined
+				}>
 				<VoteButton
 					onClick={() => handleVote('Yes')}
 					voteValue='Yes'

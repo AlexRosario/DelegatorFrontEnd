@@ -276,7 +276,16 @@ const SourcesCredit = ({ sources }: { sources: AttentionSource[] }) => {
 
 // The chosen bill's full card, in a pop-up centered on the screen. Portaled to <body> so
 // no ancestor can clip or offset it; React context (bill/member providers) still flows through.
-export const SelectedBill = ({ billId, onClose }: { billId: string; onClose: () => void }) => {
+export const SelectedBill = ({
+	billId,
+	onClose,
+	needs,
+}: {
+	billId: string;
+	onClose: () => void;
+	/** What's still to do on the bill, highlighted on its card (the dashboard's In progress rows). */
+	needs?: { vote: boolean; message: boolean };
+}) => {
 	const [bill, setBill] = useState<Bill | null>(null);
 	const [state, setState] = useState<LoadState>('loading');
 	const closeRef = useRef<HTMLButtonElement | null>(null);
@@ -328,6 +337,7 @@ export const SelectedBill = ({ billId, onClose }: { billId: string; onClose: () 
 					<BillCard
 						key={bill.id}
 						bill={bill}
+						needs={needs}
 					/>
 				)}
 			</section>

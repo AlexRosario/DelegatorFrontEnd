@@ -59,6 +59,10 @@ export interface Bill {
 	id: string;
 	/** AI summary built from the bill text; null until generated (or no text). */
 	aiSummary?: AiSummary | null;
+	/** AI comparison of the latest text version with the previous real draft; null until generated. */
+	aiChanges?: AiChanges | null;
+	/** Only on ?text= results: where the words appear in the bill text; null when they matched elsewhere. */
+	textMatch?: TextMatch | null;
 	commentCount?: number;
 	/** Derived legislative stage (Introduced / In Committee / Passed House|Senate|Both Chambers / To President / Became Law / Vetoed / Failed). */
 	stage?: string | null;
@@ -244,6 +248,24 @@ export type AiSummary = {
 	generatedAt: string;
 	/** govinfo version code the summary was built from ("ih", "rh", "enr"…). */
 	textVersion: string;
+};
+
+// A passage of bill text around a full-text search hit. marks are [start, length] offsets into snippet.
+export type TextMatch = { snippet: string; marks: [number, number][] };
+
+// "What changed in this version" (backend: bill.aiChanges, services/aiChanges).
+export type AiChanges = {
+	fromVersion: string;
+	toVersion: string;
+	fromLabel: string; // "Introduced in House"
+	toLabel: string; // "Engrossed in House"
+	changes: string[];
+	/** The texts differ only in formatting or the clerk's trailer. */
+	noChange: boolean;
+	model: string | null;
+	generatedAt: string;
+	/** When the newer version was published (YYYY-MM-DD); absent until the backend sends it. */
+	toDate?: string | null;
 };
 
 export type Representative5Calls = {

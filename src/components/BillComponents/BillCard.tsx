@@ -11,6 +11,8 @@ import { BillChat } from './BillChat';
 import { ConstituentVotes } from './ConstituentVotes';
 import { chamberPassage, PASSAGE_LABEL } from '../../utils/passage-utils';
 import { AiSummaryView } from './AiSummaryView';
+import { AiChangesView } from './AiChangesView';
+import { useDisplayBills } from '../../providers/BillProvider';
 import { BillFullText } from './BillFullText';
 import type { AiSummary } from '../../types';
 
@@ -36,6 +38,8 @@ export const BillCard = ({
 	// The AI summary usually rides in the payload (backfill); otherwise the
 	// button below generates it on demand.
 	const [aiSummary, setAiSummary] = useState<AiSummary | null>(bill.aiSummary ?? null);
+	const { voteLog } = useDisplayBills();
+	const myVote = user ? voteLog.find((vote) => vote.userId === user.id && vote.billId === bill.id) : undefined;
 	// Flip state: cards open on the CRS summary; the "Plain English" button flips
 	// to the AI summary. Bills with no CRS summary show the AI summary up front.
 	const [showTranslation, setShowTranslation] = useState(false);
@@ -216,6 +220,13 @@ export const BillCard = ({
 							className={`${hasSummary ? 'bill-slides' : 'bill-no-summary'}`}
 							ref={slidesRef}
 							style={hasSummary && slideWidth ? { columnWidth: `${slideWidth}px` } : undefined}>
+							{/* First, so someone coming back to a bill sees what's different before rereading it. */}
+							{isVisible && bill.aiChanges && (
+								<AiChangesView
+									changes={bill.aiChanges}
+									votedAt={myVote ? new Date(myVote.date) : null}
+								/>
+							)}
 							{/* With no official summary, the full-bill slide says so; skip the backend's "No Summary Available". */}
 							{isVisible && (hasSummary || !fullTextUrl) && (
 								<div dangerouslySetInnerHTML={{ __html: safeSummaryHtml }} />

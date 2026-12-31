@@ -343,7 +343,7 @@ export const ComButton = ({ bill, highlight = false }: { bill: Bill; highlight?:
 				className={`contact-toggle${highlight ? ' needs-action' : ''}`}
 				title={
 					highlight
-						? "Still to do: message the members you haven't yet"
+						? 'Still to do: message your members who still have a vote ahead'
 						: bill.stage === 'To President'
 						? 'Contact the President and your members about this bill'
 						: 'Contact your representative and senators about this bill'

@@ -97,13 +97,8 @@
 	.alignment-bar {
 		height: 20px;
 	}
-	.repChamber .selectors {
-		display: flex;
-		justify-content: center;
-		gap: 20px;
-	}
 	.main-body {
-		padding-bottom: 72px;
+		padding-bottom: 80px; // the floating bottom bar: 60px tall, 8px off the edge
 	}
 	/* Guests have no bottom bar — no need to reserve space for it. */
 	.main-body.no-nav {

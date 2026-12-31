@@ -142,6 +142,42 @@
 	flex-shrink: 0;
 }
 
+/* A Words search result: the matching passage of bill text, then the card. */
+.word-result {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 6px;
+	flex-shrink: 0;
+}
+
+.text-match {
+	box-sizing: border-box;
+	width: 100%;
+	max-width: 450px; // the card's width
+	margin: 0;
+	padding: 8px 12px;
+	border-left: 3px solid var(--lightblue);
+	border-radius: 6px;
+	background-color: var(--surface-alt);
+	font-size: 0.8rem;
+	line-height: 1.4;
+	text-align: left;
+	overflow-wrap: anywhere; // the clerk's ____ rules in bill text are one unbroken "word"
+
+	mark {
+		padding: 0 2px;
+		border-radius: 3px;
+		background-color: rgba($lightblue, 0.25);
+		color: inherit;
+		font-weight: 700;
+	}
+}
+
+.text-match_label {
+	font-weight: 700;
+}
+
 /* End-of-feed / empty-facet notes (replaces the ambiguous eternal spinner). */
 .feed-empty-note {
 	margin: 24px 0;
@@ -163,6 +199,51 @@
 
 	.pill-select_button {
 		padding: 1px 20px;
+	}
+}
+
+// The bill search row has up to three controls; let them wrap on narrow screens instead of spilling off.
+.selectors:has(.search-by) {
+	flex-wrap: wrap;
+	gap: 10px 16px;
+}
+
+// Room to type a phrase, not just as wide as what's typed so far.
+.bill-words-input {
+	min-width: min(240px, 100%);
+}
+
+// Number | Words toggle for bill search: two joined pills. Real buttons, so undo the global button look.
+.search-by {
+	display: inline-flex;
+	flex: none;
+
+	.selector {
+		width: auto;
+		min-width: 72px;
+		height: auto;
+		margin: 0;
+		padding: 4px 14px;
+		box-shadow: none;
+		font-size: 12px;
+
+		&:first-child {
+			border-radius: 400px 0 0 400px;
+		}
+
+		&:last-child {
+			border-radius: 0 400px 400px 0;
+			border-left: none;
+		}
+
+		&:focus:not(.active) {
+			background-color: var(--surface-alt);
+		}
+
+		&:focus-visible {
+			outline: 2px solid var(--lightblue);
+			outline-offset: 2px;
+		}
 	}
 }
 

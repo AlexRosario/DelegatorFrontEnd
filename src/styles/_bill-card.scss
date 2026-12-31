@@ -524,6 +524,51 @@
 	opacity: 0.7;
 }
 
+/* What changed in the latest text version (AiChangesView), at the top of the card face. */
+.ai-changes {
+	margin: 0 0 12px;
+	padding: 10px 12px;
+	border-left: 3px solid var(--lightblue);
+	border-radius: 6px;
+	background-color: var(--surface-alt);
+	text-align: left;
+
+	h4 {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		margin: 4px 0 2px;
+	}
+	ul {
+		margin: 6px 0 0;
+		padding-left: 18px;
+	}
+	li {
+		margin-bottom: 4px;
+	}
+}
+.ai-changes--none {
+	font-size: 0.8rem;
+	font-style: italic;
+	opacity: 0.8;
+}
+.ai-changes_versions {
+	margin: 0;
+	font-size: 0.75rem;
+	opacity: 0.75;
+}
+.ai-changes_new {
+	padding: 1px 8px;
+	border-radius: 400px;
+	background-color: var(--red);
+	color: #fff;
+	font-size: 0.65rem;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
 // After voting: the choice stays bright, the other dims and changes the vote when tapped.
 .vote-button-icon {
 	cursor: pointer;

@@ -2,9 +2,6 @@ import {
 	faMagnifyingGlass,
 	faLandmarkDome,
 	faCheckToSlot,
-	faUsers,
-	faLandmark,
-	faHouseFlag,
 	faClockRotateLeft,
 	faMapLocationDot,
 	faListCheck,
@@ -25,7 +22,7 @@ import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
 export const SideBar = ({ scrolled }: { scrolled: boolean }) => {
 	const { screenSelect } = useScreenInfo();
 	const { activeBillTab, setActiveBillTab, searchType, setSearchType } = useDisplayBills();
-	const { chamber, setChamber, pastView, setPastView } = useDisplayMember();
+	const { pastView, setPastView, repQuery, setRepQuery } = useDisplayMember();
 
 	const billItems = [
 		{
@@ -35,15 +32,6 @@ export const SideBar = ({ scrolled }: { scrolled: boolean }) => {
 			select: () => {
 				setActiveBillTab('discover-bills');
 				setSearchType('hopper');
-			},
-		},
-		{
-			label: 'Bill Number',
-			icon: faMagnifyingGlass,
-			active: activeBillTab === 'discover-bills' && searchType === 'bill-number',
-			select: () => {
-				setActiveBillTab('discover-bills');
-				setSearchType('bill-number');
 			},
 		},
 		{
@@ -60,34 +48,23 @@ export const SideBar = ({ scrolled }: { scrolled: boolean }) => {
 		},
 	];
 
-	// chamber '' means both chambers (see RepSection). The chamber filter applies
-	// to the current reps and to whichever past-reps section is showing below them.
-	// The two past sections are toggles: turning one on turns the other off, and
-	// clicking the active one hides it.
-	const pastItem = (label: string, icon: IconDefinition, view: PastView, groupStart = false) => ({
+	const billNumberActive = activeBillTab === 'discover-bills' && searchType === 'bill-number';
+	const openBillNumber = () => {
+		setActiveBillTab('discover-bills');
+		setSearchType('bill-number');
+	};
+
+	// The chamber filter lives on the reps page itself (RepSection) and applies to these sections too.
+	// The two past sections are toggles: turning one on turns the other off, and clicking the active
+	// one hides it.
+	const pastItem = (label: string, icon: IconDefinition, view: PastView) => ({
 		label,
 		icon,
-		groupStart,
 		active: pastView === view,
 		select: () => setPastView(pastView === view ? 'none' : view),
 	});
 	const repItems = [
-		{ label: 'All Reps', chamberFilter: true, icon: faUsers, active: chamber === '', select: () => setChamber('') },
-		{
-			label: 'Senate',
-			chamberFilter: true,
-			icon: faLandmark,
-			active: chamber === 'senate',
-			select: () => setChamber('senate'),
-		},
-		{
-			label: 'House',
-			chamberFilter: true,
-			icon: faHouseFlag,
-			active: chamber === 'house',
-			select: () => setChamber('house'),
-		},
-		pastItem('My Past Reps', faClockRotateLeft, 'mine', true),
+		pastItem('My Past Reps', faClockRotateLeft, 'mine'),
 		pastItem('Past District Reps', faMapLocationDot, 'district'),
 	];
 
@@ -96,24 +73,53 @@ export const SideBar = ({ scrolled }: { scrolled: boolean }) => {
 		icon: IconDefinition;
 		active: boolean;
 		select: () => void;
-		groupStart?: boolean;
-		/** Hidden in the mobile bottom bar; the reps page shows chamber pills instead. */
-		chamberFilter?: boolean;
 	}[] = screenSelect === 'reps' ? repItems : billItems;
+
+	// Search gets its own bubble: on phones it floats to the right of the bottom bar, on desktop it
+	// heads the sidebar, the same place on both screens.
+	const search =
+		screenSelect === 'reps' ? (
+			<li className='side-bar_search'>
+				<label>
+					<FontAwesomeIcon icon={faMagnifyingGlass} />
+					<input
+						type='search'
+						className='pill-input'
+						placeholder='Search reps'
+						aria-label='Search members of Congress by name, state, or district'
+						title='Name, state, or district (e.g. NY-10)'
+						value={repQuery}
+						onChange={(event) => setRepQuery(event.target.value)}
+					/>
+				</label>
+			</li>
+		) : (
+			<li
+				className={`screenSelect ${billNumberActive ? 'active' : ''}`}
+				title='Search bills'
+				onClick={openBillNumber}>
+				<FontAwesomeIcon icon={faMagnifyingGlass} />
+				<span className='side-bar_label'>Search Bills</span>
+			</li>
+		);
 
 	return (
 		<aside className={`side-bar ${scrolled ? 'scrolled' : ''}`}>
-			<ul className={scrolled ? 'scrolled' : ''}>
-				{items.map((item) => (
-					<li
-						key={item.label}
-						className={`screenSelect ${item.active ? 'active' : ''} ${item.groupStart ? 'group-start' : ''} ${item.chamberFilter ? 'chamber-filter' : ''}`}
-						onClick={item.select}>
-						<FontAwesomeIcon icon={item.icon} />
-						{item.label}
-					</li>
-				))}
-			</ul>
+			<div className={`side-bar_inner ${scrolled ? 'scrolled' : ''}`}>
+				<ul className='side-bar_bubble'>{search}</ul>
+				<ul className='side-bar_items'>
+					{items.map((item) => (
+						<li
+							key={item.label}
+							className={`screenSelect ${item.active ? 'active' : ''}`}
+							title={item.label}
+							onClick={item.select}>
+							<FontAwesomeIcon icon={item.icon} />
+							<span className='side-bar_label'>{item.label}</span>
+						</li>
+					))}
+				</ul>
+			</div>
 		</aside>
 	);
 };

@@ -1,6 +1,7 @@
 import type {
 	AiSummary,
 	BillCommentRecord,
+	CongressMember,
 	Cosponsorships,
 	DashboardCard,
 	DistrictHistory,
@@ -186,6 +187,12 @@ export const Requests = {
 			return null;
 		}
 	},
+	// The whole current Congress (public roster), for rep search. Throws so search can say it failed.
+	getAllMembers: async (signal?: AbortSignal) => {
+		const res = await fetch(`${API_BASE_URL}/members`, { signal });
+		if (!res.ok) throw new Error(`Failed to fetch members (${res.status})`);
+		return (await res.json()) as CongressMember[];
+	},
 	// Reps who used to represent the caller (left office, redistricted, moved),
 	// newest endedAt first. Throws so the section can stay hidden on failure.
 	getPastMembers: async (signal?: AbortSignal) => {
@@ -294,6 +301,25 @@ export const Requests = {
 		}
 		return res.json();
 	},
+	/**
+	 * Records that the reader wrote to or called the White House about a bill on the President's desk. Delegator
+	 * doesn't send it (the reader pastes the draft into whitehouse.gov), so only the bill and the time are kept.
+	 * False when the backend doesn't serve this yet (404).
+	 */
+	recordPresidentContact: async (billId: string) => {
+		const res = await fetch(`${API_BASE_URL}/contact/president`, {
+			method: 'POST',
+			credentials: 'include',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ billId }),
+		});
+		if (res.status === 404) return false;
+		if (!res.ok) {
+			const data = await res.json().catch(() => ({}));
+			throw new Error(data.code ?? `contact_failed_${res.status}`);
+		}
+		return true;
+	},
 	// Census-backed address verification: validates the address AND returns the
 	// congressional district it resolves to (free, authoritative, key-less).
 	verifyAddress: async (address: { street: string; city: string; state: string; zipcode: string }) => {
@@ -381,7 +407,9 @@ export const Requests = {
 		limit?: number;
 		query?: BillQuery;
 		voted?: 'exclude' | 'only';
-		sort?: BillSort;
+		sort?: BillSort | 'relevance';
+		/** Full-text search (titles, summaries, subjects and the bill text), ranked; bills carry textMatch. */
+		text?: string;
 		/** A congress.gov policy area, e.g. "Health" (the dashboard's topic cards). */
 		policyArea?: string;
 		/** Free-text subject for a custom card ("artificial intelligence"): whole-word match on titles, summaries and subjects. */
@@ -399,6 +427,7 @@ export const Requests = {
 		if (opts.voted) params.set('voted', opts.voted);
 		if (opts.policyArea) params.set('policyArea', opts.policyArea);
 		if (opts.subject) params.set('subject', opts.subject);
+		if (opts.text) params.set('text', opts.text);
 		try {
 			// Cookie-authenticated when a session exists; harmless for guests.
 			let res = await fetch(`${API_BASE_URL}/bills?${params}`, { credentials: 'include' });
