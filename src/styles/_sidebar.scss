@@ -140,7 +140,10 @@ aside.side-bar li.side-bar_search {
 	}
 	aside.side-bar ul.side-bar_items {
 		flex: 1;
-		border-radius: 15px;
+		border-radius: 0px 15px 15px 0px;
+		li:last-child {
+			border-radius: 0 15px 15px 0; // the last li in this ul
+		}
 	}
 	aside.side-bar ul.side-bar_bubble {
 		order: 1; // after the bar: search is always on the right
@@ -183,7 +186,6 @@ aside.side-bar li.side-bar_search {
 	/* The active pill replaces the desktop inset shadow (heavy at this size). */
 	aside.side-bar li.active {
 		box-shadow: none;
-		border-radius: 8px;
 	}
 	aside.side-bar ul.side-bar_bubble li.active {
 		border-radius: 26px;
