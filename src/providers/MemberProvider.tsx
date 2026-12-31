@@ -4,6 +4,18 @@ import type { ReactNode } from 'react';
 import type { CongressMember, Representative5Calls } from '../types';
 import { Requests } from '../api';
 import { useAuthInfo } from './AuthProvider';
+import { clearLocalUserData } from '../theme';
+
+// The last rep lists fetched (public data, allowed on the device), shown while the fresh ones load and kept
+// if that fetch fails, so a slow or failed request never blanks the page.
+const cachedReps = (key: 'senators' | 'houseReps'): CongressMember[] => {
+	try {
+		const parsed = JSON.parse(localStorage.getItem(key) ?? '[]');
+		return Array.isArray(parsed) ? parsed : [];
+	} catch {
+		return [];
+	}
+};
 
 type MemberContextType = {
 	senators: CongressMember[];
@@ -25,8 +37,8 @@ export const MemberContext = createContext<MemberContextType>({} as MemberContex
 
 export const MemberProvider = ({ children }: { children: ReactNode }) => {
 	const representatives = useRef<CongressMember[]>([] as CongressMember[]);
-	const [senators, setSenators] = useState<CongressMember[]>([]);
-	const [houseReps, setHouseReps] = useState<CongressMember[]>([]);
+	const [senators, setSenators] = useState<CongressMember[]>(() => cachedReps('senators'));
+	const [houseReps, setHouseReps] = useState<CongressMember[]>(() => cachedReps('houseReps'));
 	const [chamber, setChamber] = useState('');
 	const [repQuery, setRepQuery] = useState('');
 	const [pastView, setPastView] = useState<PastView>('none');
@@ -36,8 +48,9 @@ export const MemberProvider = ({ children }: { children: ReactNode }) => {
 	const getRepInfoFromMultipleAPIs = async () => {
 		try {
 			// Base member data comes from our DB roster (congress.gov, populated by the cron).
-			// Guard against a null/failed response so the view degrades instead of blanking.
-			const dbReps: CongressMember[] = (await Requests.getMembers()) ?? [];
+			// null is a failed request, not an empty delegation: throw so the cached lists stay up.
+			const dbReps: CongressMember[] | null = await Requests.getMembers();
+			if (!dbReps) throw new Error('Rep lookup failed; keeping the cached reps');
 			if (dbReps.length === 0) {
 				console.warn(`No members returned for user ${userId} — check the /members/mine response.`);
 			}
@@ -91,6 +104,14 @@ export const MemberProvider = ({ children }: { children: ReactNode }) => {
 				setStateVariables(data);
 			})
 			.catch((error) => {
+				// The cookie lasts a day but the stored user doesn't, so the app can look signed in after the
+				// session has ended. Same handling as an expired session on voting: sign in again.
+				if (error instanceof Error && error.message === 'session_expired') {
+					alert('Your session has expired. Please sign in again.');
+					clearLocalUserData();
+					window.location.href = '/sign-in';
+					return;
+				}
 				console.error('Fetch error:', error.message);
 				if (error.response) {
 					console.error('Response text:', error.response.statusText);

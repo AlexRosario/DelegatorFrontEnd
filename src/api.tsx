@@ -179,10 +179,13 @@ export const Requests = {
 	getMembers: async () => {
 		try {
 			const res = await fetch(`${API_BASE_URL}/members/mine`, { credentials: 'include' });
+			// An expired cookie isn't "no reps": let the caller send the reader back to sign in.
+			if (res.status === 401) throw new Error('session_expired');
 			if (!res.ok) throw new Error('Failed to fetch members');
 			const data = await res.json();
 			return data;
 		} catch (err) {
+			if (err instanceof Error && err.message === 'session_expired') throw err;
 			console.error('Error fetching members:', err);
 			return null;
 		}
